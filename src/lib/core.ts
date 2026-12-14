@@ -1,8 +1,17 @@
+import type { Accent, Appearance } from './types';
+
 export const LS = {
   appearance: 'appearance',
   view: 'ss_view',
-  accent: 'ss_accent'
+  accent: 'ss_accent',
+  grid: 'ss_grid',
+  showSummary: 'ss_show_summary',
+  showSearch: 'ss_show_search',
+  mobileTraffic: 'ss_mobile_traffic',
+  cardColumns: 'ss_card_columns'
 };
+
+export const ACCENTS: readonly Accent[] = ['green', 'cyan', 'blue', 'violet', 'amber', 'rose'];
 
 export const VERSION = '1.0.5';
 export const TICK_MS = 3000;
@@ -39,7 +48,17 @@ export const I18N: Record<string, string> = {
   username: '用户名', password: '密码', twoFactor: '两步验证码',
   twoFactorHint: '未开启两步验证可留空。', loginSubmit: '登录', loginBusy: '登录中…',
   loginFailed: '登录失败，请检查用户名或密码。', loginNeed2fa: '请输入两步验证码。',
-  loginSuccess: '已登录', logoutSuccess: '已退出登录', loginClose: '关闭登录窗口'
+  loginSuccess: '已登录', logoutSuccess: '已退出登录', loginClose: '关闭登录窗口',
+  appearanceSettings: '外观与展示', appearanceMode: '配色模式',
+  appearanceSection: '外观', displaySection: '展示',
+  displayView: '视图布局', viewList: '列表', viewGrid: '卡片',
+  displaySummary: '显示顶部总览', displaySearch: '显示搜索与分组栏',
+  displayMobileTraffic: '移动端显示流量', displayCardColumns: '卡片最小宽度',
+  appearanceLight: '浅色', appearanceDark: '深色', appearanceSystem: '跟随系统',
+  appearanceAccent: '强调色', appearanceGrid: '背景网格纹理',
+  appearanceReset: '恢复默认', appearanceResetDone: '已恢复站点默认设置',
+  accentGreen: '绿色', accentCyan: '青色', accentBlue: '蓝色',
+  accentViolet: '紫色', accentAmber: '琥珀', accentRose: '玫瑰'
 };
 
 export function t(key: string): string {
@@ -127,12 +146,21 @@ export function effectiveTheme(value: string): 'light' | 'dark' {
   return value === 'light' ? 'light' : 'dark';
 }
 
+export function normalizeAppearance(value: any, fallback: Appearance = 'light'): Appearance {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return v === 'light' || v === 'dark' || v === 'system' ? v : fallback;
+}
+
+export function normalizeAccent(value: any, fallback: Accent = 'green'): Accent {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return (ACCENTS as readonly string[]).indexOf(v) !== -1 ? (v as Accent) : fallback;
+}
+
 export function applyAppearance(value: string): void {
   document.documentElement.dataset.theme = effectiveTheme(value);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', effectiveTheme(value) === 'light' ? '#eef1f4' : '#07080a');
 }
 export function applyAccent(value: string): void {
-  const allow = ['green', 'cyan', 'blue', 'violet', 'amber', 'rose'];
-  document.documentElement.dataset.accent = allow.indexOf(value) === -1 ? 'green' : value;
+  document.documentElement.dataset.accent = normalizeAccent(value);
 }

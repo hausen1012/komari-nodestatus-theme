@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  LS, VERSION, applyAppearance, applyAccent, t
+  LS, VERSION, applyAppearance, applyAccent, clamp, effectiveTheme,
+  normalizeAccent, normalizeAppearance, t
 } from './core';
 import { api, fetchMe, getApiBase, requestLogout, resolveBase, submitLogin } from './api';
 import { DEFAULTS, applyConfigToDom, resolveConfig } from './settings';
 import { createMockData, isMock, mockRecords, tickMockStatuses } from './mock';
 import { createRealtime } from './realtime';
 import type {
-  Appearance, IngestPayload, LiveKind, NodeInfo, NodeStatus,
+  Accent, Appearance, IngestPayload, LiveKind, NodeInfo, NodeStatus,
   PingTask, Session, ThemeConfig, View
 } from './types';
 
@@ -19,6 +20,61 @@ function saveValue(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* ignore */ }
 }
 
+function removeValue(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* ignore */ }
+}
+
+function readStoredAppearance(): Appearance | null {
+  const v = storedValue(LS.appearance);
+  if (!v) return null;
+  const low = v.trim().toLowerCase();
+  return low === 'light' || low === 'dark' || low === 'system' ? low : null;
+}
+
+function readStoredAccent(): Accent | null {
+  const v = storedValue(LS.accent);
+  if (!v) return null;
+  const norm = normalizeAccent(v, 'green');
+  return norm === v.trim().toLowerCase() ? norm : null;
+}
+
+function readStoredBool(key: string): boolean | null {
+  const v = storedValue(key);
+  if (v === null) return null;
+  const low = v.trim().toLowerCase();
+  if (low === 'on' || low === 'true' || low === '1') return true;
+  if (low === 'off' || low === 'false' || low === '0') return false;
+  return null;
+}
+
+function readStoredCardColumns(): number | null {
+  const v = storedValue(LS.cardColumns);
+  if (v === null || v.trim() === '') return null;
+  const n = Number(v);
+  if (!isFinite(n) || n <= 0) return null;
+  return clamp(Math.round(n), 260, 620);
+}
+
+function readStoredView(): View | null {
+  const v = storedValue(LS.view);
+  if (!v) return null;
+  const low = v.trim().toLowerCase();
+  return low === 'grid' || low === 'list' ? low : null;
+}
+
+function hasStoredOverride(): boolean {
+  return (
+    readStoredAppearance() !== null ||
+    readStoredAccent() !== null ||
+    readStoredBool(LS.grid) !== null ||
+    readStoredView() !== null ||
+    readStoredBool(LS.showSummary) !== null ||
+    readStoredBool(LS.showSearch) !== null ||
+    readStoredBool(LS.mobileTraffic) !== null ||
+    readStoredCardColumns() !== null
+  );
+}
+
 function parseHash(): string | null {
   const m = /^#\/node\/(.+)$/.exec(location.hash);
   if (!m) return null;
@@ -26,9 +82,15 @@ function parseHash(): string | null {
 }
 
 export function useThemeData() {
-  const [appearance, setAppearance] = useState<Appearance>('light');
-  const [accent, setAccent] = useState('green');
-  const [view, setView] = useState<View>('list');
+  const [appearance, setAppearance] = useState<Appearance>(() => readStoredAppearance() ?? 'light');
+  const [accent, setAccent] = useState<Accent>(() => readStoredAccent() ?? 'green');
+  const [backgroundGrid, setBackgroundGrid] = useState<boolean>(() => readStoredBool(LS.grid) ?? DEFAULTS.background_grid);
+  const [view, setView] = useState<View>(() => readStoredView() ?? 'list');
+  const [showSummary, setShowSummary] = useState<boolean>(() => readStoredBool(LS.showSummary) ?? DEFAULTS.show_summary);
+  const [showSearch, setShowSearch] = useState<boolean>(() => readStoredBool(LS.showSearch) ?? DEFAULTS.show_search);
+  const [mobileShowTraffic, setMobileShowTraffic] = useState<boolean>(() => readStoredBool(LS.mobileTraffic) ?? DEFAULTS.mobile_show_traffic);
+  const [cardColumns, setCardColumns] = useState<number>(() => readStoredCardColumns() ?? DEFAULTS.card_columns);
+  const [hasCustomAppearance, setHasCustomAppearance] = useState<boolean>(() => hasStoredOverride());
   const [cfg, setCfg] = useState<ThemeConfig>(DEFAULTS);
   const [nodes, setNodes] = useState<NodeInfo[]>([]);
   const [statuses, setStatuses] = useState<Record<string, NodeStatus>>({});
@@ -70,8 +132,8 @@ export function useThemeData() {
   useEffect(() => {
     applyAppearance(appearance);
     applyAccent(accent);
-    applyConfigToDom(cfg, appearance, view);
-  }, [appearance, accent, cfg, view]);
+    applyConfigToDom(cfg, appearance, view, { backgroundGrid, mobileShowTraffic, cardColumns });
+  }, [appearance, accent, backgroundGrid, mobileShowTraffic, cardColumns, cfg, view]);
 
   useEffect(() => {
     const onHash = () => setModalUuid(parseHash());
@@ -89,9 +151,15 @@ export function useThemeData() {
         const bundle = createMockData();
         if (cancelled) return;
         setCfg(DEFAULTS);
-        setAppearance('light');
-        setAccent('green');
-        setView('list');
+        setAppearance(readStoredAppearance() ?? normalizeAppearance(DEFAULTS.default_appearance));
+        setAccent(readStoredAccent() ?? normalizeAccent(DEFAULTS.accent));
+        setBackgroundGrid(readStoredBool(LS.grid) ?? DEFAULTS.background_grid);
+        setView(readStoredView() ?? (DEFAULTS.default_view === 'grid' ? 'grid' : 'list'));
+        setShowSummary(readStoredBool(LS.showSummary) ?? DEFAULTS.show_summary);
+        setShowSearch(readStoredBool(LS.showSearch) ?? DEFAULTS.show_search);
+        setMobileShowTraffic(readStoredBool(LS.mobileTraffic) ?? DEFAULTS.mobile_show_traffic);
+        setCardColumns(readStoredCardColumns() ?? DEFAULTS.card_columns);
+        setHasCustomAppearance(hasStoredOverride());
         setNodes(bundle.nodes);
         setTasks(bundle.tasks);
         setStatuses(bundle.statuses);
@@ -122,12 +190,15 @@ export function useThemeData() {
         const nextCfg = resolveConfig(publicData);
         setCfg(nextCfg);
 
-        const storedAppearance = storedValue(LS.appearance);
-        const nextAppearance = (storedAppearance || nextCfg.default_appearance || 'light') as Appearance;
-        setAppearance(nextAppearance);
-        setAccent(nextCfg.accent || 'green');
-        const storedView = storedValue(LS.view);
-        setView(((storedView || nextCfg.default_view || 'list') === 'grid' ? 'grid' : 'list') as View);
+        setAppearance(readStoredAppearance() ?? normalizeAppearance(nextCfg.default_appearance));
+        setAccent(readStoredAccent() ?? normalizeAccent(nextCfg.accent));
+        setBackgroundGrid(readStoredBool(LS.grid) ?? nextCfg.background_grid);
+        setView(readStoredView() ?? (nextCfg.default_view === 'grid' ? 'grid' : 'list'));
+        setShowSummary(readStoredBool(LS.showSummary) ?? nextCfg.show_summary);
+        setShowSearch(readStoredBool(LS.showSearch) ?? nextCfg.show_search);
+        setMobileShowTraffic(readStoredBool(LS.mobileTraffic) ?? nextCfg.mobile_show_traffic);
+        setCardColumns(readStoredCardColumns() ?? nextCfg.card_columns);
+        setHasCustomAppearance(hasStoredOverride());
 
         const json = await api('api/nodes');
         if (cancelled) return;
@@ -159,19 +230,94 @@ export function useThemeData() {
 
   const toggleTheme = useCallback(() => {
     setAppearance((prev) => {
-      const next = prev === 'light' ? 'dark' : 'light';
+      const next: Appearance = effectiveTheme(prev) === 'light' ? 'dark' : 'light';
       saveValue(LS.appearance, next);
+      setHasCustomAppearance(true);
       return next;
     });
+  }, []);
+
+  const setAppearanceMode = useCallback((next: Appearance) => {
+    setAppearance(next);
+    saveValue(LS.appearance, next);
+    setHasCustomAppearance(true);
+  }, []);
+
+  const setAccentColor = useCallback((next: Accent) => {
+    setAccent(next);
+    saveValue(LS.accent, next);
+    setHasCustomAppearance(true);
+  }, []);
+
+  const setGridEnabled = useCallback((next: boolean) => {
+    setBackgroundGrid(next);
+    saveValue(LS.grid, next ? 'on' : 'off');
+    setHasCustomAppearance(true);
   }, []);
 
   const toggleView = useCallback(() => {
     setView((prev) => {
       const next = prev === 'list' ? 'grid' : 'list';
       saveValue(LS.view, next);
+      setHasCustomAppearance(true);
       return next;
     });
   }, []);
+
+  const setViewMode = useCallback((next: View) => {
+    setView(next);
+    saveValue(LS.view, next);
+    setHasCustomAppearance(true);
+  }, []);
+
+  const setShowSummaryEnabled = useCallback((next: boolean) => {
+    setShowSummary(next);
+    saveValue(LS.showSummary, next ? 'on' : 'off');
+    setHasCustomAppearance(true);
+  }, []);
+
+  const setShowSearchEnabled = useCallback((next: boolean) => {
+    setShowSearch(next);
+    saveValue(LS.showSearch, next ? 'on' : 'off');
+    setHasCustomAppearance(true);
+  }, []);
+
+  const setMobileTrafficEnabled = useCallback((next: boolean) => {
+    setMobileShowTraffic(next);
+    saveValue(LS.mobileTraffic, next ? 'on' : 'off');
+    setHasCustomAppearance(true);
+  }, []);
+
+  const setCardColumnsWidth = useCallback((next: number) => {
+    const val = clamp(Math.round(next) || 340, 260, 620);
+    setCardColumns(val);
+    saveValue(LS.cardColumns, String(val));
+    setHasCustomAppearance(true);
+  }, []);
+
+  const resetAppearance = useCallback(() => {
+    removeValue(LS.appearance);
+    removeValue(LS.accent);
+    removeValue(LS.grid);
+    removeValue(LS.view);
+    removeValue(LS.showSummary);
+    removeValue(LS.showSearch);
+    removeValue(LS.mobileTraffic);
+    removeValue(LS.cardColumns);
+    setAppearance(normalizeAppearance(cfg.default_appearance));
+    setAccent(normalizeAccent(cfg.accent));
+    setBackgroundGrid(cfg.background_grid);
+    setView(cfg.default_view === 'grid' ? 'grid' : 'list');
+    setShowSummary(cfg.show_summary);
+    setShowSearch(cfg.show_search);
+    setMobileShowTraffic(cfg.mobile_show_traffic);
+    setCardColumns(cfg.card_columns);
+    setHasCustomAppearance(false);
+    showToast('appearanceResetDone');
+  }, [
+    cfg.accent, cfg.background_grid, cfg.card_columns, cfg.default_appearance,
+    cfg.default_view, cfg.mobile_show_traffic, cfg.show_search, cfg.show_summary, showToast
+  ]);
 
   const login = useCallback(async (
     username: string, password: string, code?: string
@@ -220,7 +366,7 @@ export function useThemeData() {
   useEffect(() => {
     if (!window.matchMedia) return;
     const mq = window.matchMedia('(prefers-color-scheme: light)');
-    const onChange = () => { if (appearance === 'system') setAppearance((v) => (v === 'light' ? 'dark' : 'light')); };
+    const onChange = () => { if (appearance === 'system') applyAppearance('system'); };
     if (mq.addEventListener) mq.addEventListener('change', onChange);
     else mq.addListener(onChange);
     return () => {
@@ -233,13 +379,17 @@ export function useThemeData() {
   const activeNode = modalUuid ? nodeMap.get(modalUuid) || null : null;
 
   return {
-    VERSION, appearance, accent, view, cfg,
+    VERSION, appearance, accent, backgroundGrid, hasCustomAppearance, view,
+    showSummary, showSearch, mobileShowTraffic, cardColumns, cfg,
     nodes, nodeMap, statuses, online, synced,
     query, setQuery, group, setGroup,
     modalUuid, activeNode, openNode, closeNode,
     tasks, setTasks, loading, error, toast, version,
     session, login, logout,
     toggleTheme, toggleView,
+    setAppearanceMode, setAccentColor, setGridEnabled,
+    setViewMode, setShowSummaryEnabled, setShowSearchEnabled,
+    setMobileTrafficEnabled, setCardColumnsWidth, resetAppearance,
     showToast, getRecords: mockRecords
   };
 }

@@ -1,4 +1,5 @@
 export type Appearance = 'light' | 'dark' | 'system';
+export type Accent = 'green' | 'cyan' | 'blue' | 'violet' | 'amber' | 'rose';
 export type View = 'list' | 'grid';
 export type LiveKind = 'idle' | 'ws' | 'poll' | 'dead';
 

@@ -61,9 +61,17 @@ export function resolveConfig(publicData: any): ThemeConfig {
   return cfg;
 }
 
-export function applyConfigToDom(cfg: ThemeConfig, appearance: string, view: string): void {
+export function applyConfigToDom(
+  cfg: ThemeConfig,
+  _appearance: string,
+  view: string,
+  overrides?: { backgroundGrid?: boolean; mobileShowTraffic?: boolean; cardColumns?: number }
+): void {
+  const gridOn = overrides?.backgroundGrid !== undefined ? overrides.backgroundGrid : cfg.background_grid !== false;
+  const mobileTrafficOn = overrides?.mobileShowTraffic !== undefined ? overrides.mobileShowTraffic : cfg.mobile_show_traffic !== false;
+  const cardMin = clamp(num(overrides?.cardColumns !== undefined ? overrides.cardColumns : cfg.card_columns) || 340, 260, 620);
   document.documentElement.dataset.view = view === 'grid' ? 'grid' : 'list';
-  document.documentElement.dataset.grid = cfg.background_grid === false ? 'off' : 'on';
-  document.documentElement.dataset.mobileTraffic = cfg.mobile_show_traffic === false ? 'off' : 'on';
-  document.documentElement.style.setProperty('--card-min', cfg.card_columns + 'px');
+  document.documentElement.dataset.grid = gridOn ? 'on' : 'off';
+  document.documentElement.dataset.mobileTraffic = mobileTrafficOn ? 'on' : 'off';
+  document.documentElement.style.setProperty('--card-min', cardMin + 'px');
 }

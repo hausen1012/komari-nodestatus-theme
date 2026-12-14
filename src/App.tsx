@@ -7,6 +7,7 @@ import Summary from './components/Summary';
 import NodeList, { Chips } from './components/NodeList';
 import NodeDetail from './components/NodeDetail';
 import LoginDialog from './components/LoginDialog';
+import AppearanceFab from './components/AppearanceFab';
 
 export default function App() {
   const d = useThemeData();
@@ -19,7 +20,7 @@ export default function App() {
     window.__NodeStatusTheme.config = d.cfg;
   }, [d.VERSION, d.cfg]);
 
-  const showSearch = d.cfg.show_search !== false;
+  const showSearch = d.showSearch;
   const activeQuery = showSearch ? d.query : '';
   const activeGroup = showSearch ? d.group : '';
 
@@ -45,7 +46,7 @@ export default function App() {
     }).length;
   }, [d.nodes, activeQuery, activeGroup]);
 
-  const showSummary = d.cfg.show_summary !== false;
+  const showSummary = d.showSummary;
   const showSkeleton = d.loading && d.nodes.length === 0;
   const showError = d.error && d.nodes.length === 0;
   const showEmpty = !d.loading && !d.error && d.nodes.length > 0 && visibleCount === 0;
@@ -159,6 +160,27 @@ export default function App() {
       ) : null}
 
       {loginOpen ? <LoginDialog onClose={() => setLoginOpen(false)} onLogin={d.login} /> : null}
+
+      <AppearanceFab
+        appearance={d.appearance}
+        accent={d.accent}
+        backgroundGrid={d.backgroundGrid}
+        view={d.view}
+        showSummary={d.showSummary}
+        showSearch={d.showSearch}
+        mobileShowTraffic={d.mobileShowTraffic}
+        cardColumns={d.cardColumns}
+        hasCustom={d.hasCustomAppearance}
+        onChangeAppearance={d.setAppearanceMode}
+        onChangeAccent={d.setAccentColor}
+        onChangeGrid={d.setGridEnabled}
+        onChangeView={d.setViewMode}
+        onChangeShowSummary={d.setShowSummaryEnabled}
+        onChangeShowSearch={d.setShowSearchEnabled}
+        onChangeMobileTraffic={d.setMobileTrafficEnabled}
+        onChangeCardColumns={d.setCardColumnsWidth}
+        onReset={d.resetAppearance}
+      />
 
       <div className={'ss-toast' + (d.toast ? ' is-on' : '')} id="ss-toast" hidden={!d.toast}>{d.toast ? t(d.toast) : ''}</div>
     </div>
