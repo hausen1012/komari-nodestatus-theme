@@ -19,27 +19,31 @@ export default function App() {
     window.__NodeStatusTheme.config = d.cfg;
   }, [d.VERSION, d.cfg]);
 
+  const showSearch = d.cfg.show_search !== false;
+  const activeQuery = showSearch ? d.query : '';
+  const activeGroup = showSearch ? d.group : '';
+
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape' && d.modalUuid) { d.closeNode(); return; }
-      if (ev.key === '/' && !d.modalUuid && !loginOpen && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+      if (ev.key === '/' && showSearch && !d.modalUuid && !loginOpen && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
         ev.preventDefault();
         searchRef.current?.focus();
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [d.modalUuid, d.closeNode, loginOpen]);
+  }, [d.modalUuid, d.closeNode, loginOpen, showSearch]);
 
   const groups = useMemo(() => groupNodes(d.nodes), [d.nodes]);
   const visibleCount = useMemo(() => {
-    const q = d.query.trim().toLowerCase();
+    const q = activeQuery.trim().toLowerCase();
     return d.nodes.filter((n) => {
       const okQ = !q || searchTextOf(n).includes(q);
-      const okG = !d.group || (n.group || '') === d.group;
+      const okG = !activeGroup || (n.group || '') === activeGroup;
       return okQ && okG;
     }).length;
-  }, [d.nodes, d.query, d.group]);
+  }, [d.nodes, activeQuery, activeGroup]);
 
   const showSummary = d.cfg.show_summary !== false;
   const showSkeleton = d.loading && d.nodes.length === 0;
@@ -64,23 +68,25 @@ export default function App() {
       <main className="km-main ss-main km-page km-page-instance">
         {showSummary ? <Summary nodes={d.nodes} statuses={d.statuses} online={d.online} /> : null}
 
-        <div className="ss-bar-row">
-          <label className="ss-search" id="ss-search-wrap">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-            <input
-              id="ss-search"
-              ref={searchRef}
-              type="search"
-              value={d.query}
-              onChange={(ev) => d.setQuery(ev.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={t('searchPlaceholder')}
-            />
-            <kbd>/</kbd>
-          </label>
-          <Chips nodes={d.nodes} groups={groups} group={d.group} onGroup={d.setGroup} />
-        </div>
+        {showSearch ? (
+          <div className="ss-bar-row">
+            <label className="ss-search" id="ss-search-wrap">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+              <input
+                id="ss-search"
+                ref={searchRef}
+                type="search"
+                value={d.query}
+                onChange={(ev) => d.setQuery(ev.target.value)}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={t('searchPlaceholder')}
+              />
+              <kbd>/</kbd>
+            </label>
+            <Chips nodes={d.nodes} groups={groups} group={d.group} onGroup={d.setGroup} />
+          </div>
+        ) : null}
 
         <div className="ss-table-wrap">
           <div className="ss-listhead" id="ss-listhead" aria-hidden="true">
@@ -107,8 +113,8 @@ export default function App() {
             <NodeList
               nodes={d.nodes}
               groups={groups}
-              query={d.query}
-              group={d.group}
+              query={activeQuery}
+              group={activeGroup}
               statuses={d.statuses}
               online={d.online}
               synced={d.synced}

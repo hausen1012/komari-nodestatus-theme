@@ -95,6 +95,15 @@
         "default": true
       },
       {
+        "key": "show_search",
+        "name": {
+          "zh-CN": "显示搜索与分组栏",
+          "en": "Show search & filter bar"
+        },
+        "type": "switch",
+        "default": true
+      },
+      {
         "key": "show_traffic",
         "name": {
           "zh-CN": "显示累计流量",

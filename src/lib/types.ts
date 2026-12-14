@@ -48,6 +48,7 @@ export interface ThemeConfig {
   background_grid: boolean;
   default_view: string;
   show_summary: boolean;
+  show_search: boolean;
   show_traffic: boolean;
   show_net: boolean;
   card_columns: number;
