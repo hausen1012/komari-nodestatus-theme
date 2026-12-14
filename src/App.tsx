@@ -9,6 +9,13 @@ import NodeDetail from './components/NodeDetail';
 import LoginDialog from './components/LoginDialog';
 import AppearanceFab from './components/AppearanceFab';
 
+const HEAD_ARROWS = (
+  <svg className="ss-head-arrows" viewBox="0 0 14 12" width="11" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 2v8M2 8l2 2 2-2" />
+    <path d="M10 10V2M8 4l2-2 2 2" />
+  </svg>
+);
+
 export default function App() {
   const d = useThemeData();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -97,8 +104,8 @@ export default function App() {
             <span>{t('colLocation')}</span>
             <span>{t('colUptime')}</span>
             <span>{t('colLoad')}</span>
-            <span>{t('colSpeed')}↓↑</span>
-            <span>{t('colTraffic')}↓↑</span>
+            <span>{t('colSpeed')}{HEAD_ARROWS}</span>
+            <span>{t('colTraffic')}{HEAD_ARROWS}</span>
             <span>{t('colCore')}</span>
             <span>{t('colMemory')}</span>
             <span>{t('colDisk')}</span>

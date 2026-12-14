@@ -40,6 +40,43 @@ export default function NodeList({ nodes, groups, query, group, statuses, online
   const q = query.trim().toLowerCase();
   let idx = 0;
 
+  if (view === 'list') {
+    const flatVisible: NodeInfo[] = [];
+    for (const [g, list] of groups) {
+      if (group && g !== group) continue;
+      for (const n of list) {
+        if (!q || searchTextOf(n).includes(q)) {
+          flatVisible.push(n);
+        }
+      }
+    }
+
+    return (
+      <div className="ss-groups" id="ss-nodes">
+        {flatVisible.length ? (
+          <div className="ss-nodes">
+            {flatVisible.map((n) => {
+              idx++;
+              return (
+                <NodeCard
+                  key={n.uuid}
+                  node={n}
+                  index={idx}
+                  status={statuses[n.uuid]}
+                  online={online.has(n.uuid)}
+                  synced={synced}
+                  cfg={cfg}
+                  view={view}
+                  onOpen={onOpen}
+                />
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div className="ss-groups" id="ss-nodes">
       {groups.map(([g, list]) => {
