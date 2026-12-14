@@ -8,6 +8,7 @@ export const DEFAULTS: ThemeConfig = {
   default_view: 'list',
   show_summary: true,
   show_search: true,
+  mobile_show_traffic: true,
   card_columns: 340
 };
 
@@ -52,6 +53,7 @@ export function resolveConfig(publicData: any): ThemeConfig {
   cfg.background_grid = asBool(cfg.background_grid, DEFAULTS.background_grid);
   cfg.show_summary = asBool(cfg.show_summary, DEFAULTS.show_summary);
   cfg.show_search = asBool(cfg.show_search, DEFAULTS.show_search);
+  cfg.mobile_show_traffic = asBool(cfg.mobile_show_traffic, DEFAULTS.mobile_show_traffic);
   if (typeof cfg.default_view === 'string') cfg.default_view = cfg.default_view.trim().toLowerCase();
   if (typeof cfg.default_appearance === 'string') cfg.default_appearance = cfg.default_appearance.trim().toLowerCase();
   if (typeof cfg.accent === 'string') cfg.accent = cfg.accent.trim().toLowerCase();
@@ -62,5 +64,6 @@ export function resolveConfig(publicData: any): ThemeConfig {
 export function applyConfigToDom(cfg: ThemeConfig, appearance: string, view: string): void {
   document.documentElement.dataset.view = view === 'grid' ? 'grid' : 'list';
   document.documentElement.dataset.grid = cfg.background_grid === false ? 'off' : 'on';
+  document.documentElement.dataset.mobileTraffic = cfg.mobile_show_traffic === false ? 'off' : 'on';
   document.documentElement.style.setProperty('--card-min', cfg.card_columns + 'px');
 }

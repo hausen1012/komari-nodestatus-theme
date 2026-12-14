@@ -104,6 +104,19 @@
         "default": true
       },
       {
+        "key": "mobile_show_traffic",
+        "name": {
+          "zh-CN": "移动端显示流量",
+          "en": "Show traffic on mobile"
+        },
+        "type": "switch",
+        "default": true,
+        "help": {
+          "zh-CN": "开启后，移动端列表视图会在实时网速下方显示累计流量。",
+          "en": "Show cumulative traffic below network speed in mobile list view."
+        }
+      },
+      {
         "key": "card_columns",
         "name": {
           "zh-CN": "卡片最小宽度",

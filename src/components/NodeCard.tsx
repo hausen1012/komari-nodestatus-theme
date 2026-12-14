@@ -137,7 +137,10 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
         </span>
         <span className="ss-td ss-td-num">{uptimeText}</span>
         <span className="ss-td ss-td-num">{loadText}</span>
-        <span className="ss-td ss-td-num"><Pair down={speedDown} up={speedUp} /></span>
+        <span className="ss-td ss-td-num ss-td-speed">
+          <Pair down={speedDown} up={speedUp} />
+          <span className="ss-mobile-traffic"><Pair down={trafficDown} up={trafficUp} /></span>
+        </span>
         <span className="ss-td ss-td-num"><Pair down={trafficDown} up={trafficUp} /></span>
         <span className="ss-td ss-td-bar">
           <BarPct value={hasData && isFinite(cpuV) ? num(cpuV) : 0} />
