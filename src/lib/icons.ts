@@ -11,9 +11,33 @@ function assetUrl(map: Record<string, string>, file: string): string {
   return key ? map[key] : '';
 }
 
+const RI_A = 0x1f1e6;
+const RI_Z = 0x1f1ff;
+
+/** 把地区字段统一成两位国家代码：兼容 "CN"、"cn" 以及 "🇨🇳" 这类国旗 emoji */
+export function regionCode(region?: string): string {
+  const raw = String(region || '').trim();
+  if (!raw) return '';
+  const plain = raw.toUpperCase();
+  if (/^[A-Z]{2}$/.test(plain)) return plain;
+  const ris = Array.from(raw)
+    .map((ch) => ch.codePointAt(0) || 0)
+    .filter((cp) => cp >= RI_A && cp <= RI_Z);
+  if (ris.length >= 2) {
+    return String.fromCharCode(ris[0] - RI_A + 65, ris[1] - RI_A + 65);
+  }
+  return '';
+}
+
+/** 地区展示文本：有国家代码时用代码，否则回退原始文本 */
+export function regionLabel(region?: string): string {
+  const code = regionCode(region);
+  return code || String(region || '').trim();
+}
+
 export function flagUrl(region?: string): string {
-  const code = String(region || '').trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(code) ? assetUrl(flagAssets, code + '.svg') : '';
+  const code = regionCode(region);
+  return code ? assetUrl(flagAssets, code + '.svg') : '';
 }
 
 const OS_FILES: [RegExp, string][] = [

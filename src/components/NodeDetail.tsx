@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  t, num, pct, clamp, level, flagOf, osShort, fmtBytes, fmtSpeed,
+  t, num, pct, clamp, level, osShort, fmtBytes, fmtSpeed,
   fmtUptime, splitBytes, compactBytes
 } from '../lib/core';
+import { flagUrl, regionLabel } from '../lib/icons';
 import { api } from '../lib/api';
 import { isMock } from '../lib/mock';
 import { niceMax, type ChartSeries } from '../lib/charts';
@@ -154,7 +155,7 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
     [t('dKernel'), String(node.kernel_version || '')],
     [t('dCpuModel'), String(node.cpu_name || '')],
     [t('dCores'), node.cpu_cores ? (node.cpu_physical_cores ? node.cpu_physical_cores + 'C / ' : '') + node.cpu_cores + 'T' : ''],
-    [t('dRegion'), String(node.region || '')],
+    [t('dRegion'), regionLabel(node.region)],
     [t('dGroup'), String(node.group || '')],
     [t('dTags'), node.tags ? String(node.tags).split(';').filter(Boolean).join(' · ') : ''],
     [t('dExpire'), node.expired_at ? String(node.expired_at).slice(0, 10) : t('never')],
@@ -163,13 +164,14 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
     [t('dUpdated'), st && st.updated_at ? String(st.updated_at).replace('T', ' ').slice(0, 19) : '']
   ].filter((row) => row[1]) as [string, string][];
 
-  const flag = flagOf(node.region);
+  const flagSrc = flagUrl(node.region);
+  const regionText = regionLabel(node.region);
 
   return (
     <div className="ss-modal" id="ss-modal" onClick={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
       <div className="ss-modal-panel" role="dialog" aria-modal="true" aria-labelledby="ss-d-name" tabIndex={-1}>
         <div className="ss-d-head">
-          {flag ? <span className="ss-flag">{flag}</span> : null}
+          {flagSrc ? <img className="ss-flag ss-flag-lg" src={flagSrc} alt={regionText} title={regionText} /> : null}
           <div className="ss-d-title">
             <h2 id="ss-d-name">{node.name || node.uuid}</h2>
             <p>{[osShort(node.os), node.cpu_name || '', node.arch || ''].filter(Boolean).join(' · ')}</p>

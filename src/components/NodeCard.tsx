@@ -1,9 +1,9 @@
 import {
-  t, num, clamp, pct, level, flagOf, osShort, pad2,
+  t, num, clamp, pct, level, osShort, pad2,
   fmtBytes, compactBytes, splitBytes, fmtUptime, fmtUptimeShort
 } from '../lib/core';
 import type { NodeInfo, NodeStatus, ThemeConfig, View } from '../lib/types';
-import { flagUrl, osIconUrl } from '../lib/icons';
+import { flagUrl, regionLabel, osIconUrl } from '../lib/icons';
 
 interface Props {
   node: NodeInfo;
@@ -70,10 +70,11 @@ function Pair({ down, up }: { down: string; up: string }) {
 
 export default function NodeCard({ node, index, status, online, synced, cfg, view, onOpen }: Props) {
   const region = node.region || '';
-  const flag = flagOf(region);
-  const flagNode = flag
-    ? <span className="ss-flag" title={region}>{flag}</span>
-    : (region ? <span className="ss-flag-txt" title={region}>{String(region).slice(0, 3)}</span> : null);
+  const regionText = regionLabel(region);
+  const flagSrc = flagUrl(region);
+  const flagNode = flagSrc
+    ? <img className="ss-flag" src={flagSrc} alt={regionText} title={regionText} loading="lazy" decoding="async" />
+    : (regionText ? <span className="ss-flag-txt" title={regionText}>{regionText.slice(0, 3)}</span> : null);
 
   const subParts: string[] = [];
   if (osShort(node.os)) subParts.push(osShort(node.os));
@@ -101,7 +102,6 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
     const trafficDown = hasData && cfg.show_traffic !== false ? compactBytes(net && net.totalDown) : na;
     const trafficUp = hasData && cfg.show_traffic !== false ? compactBytes(net && net.totalUp) : na;
     const osLabel = osShort(node.os) || 'Linux';
-    const flagSrc = flagUrl(region);
     const click = () => onOpen(node.uuid);
     const keydown = (ev: React.KeyboardEvent) => {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); click(); }
@@ -121,9 +121,8 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
         <span className="ss-td ss-td-loc">
           {hasData ? (
             <>
-              {flagSrc ? <img className="ss-flag-img" src={flagSrc} alt="" title={region} /> : null}
-              {!flagSrc && region ? <span className="ss-flag-txt" title={region}>{String(region).slice(0, 3)}</span> : null}
-              <b>{region ? String(region).toUpperCase() : na}</b>
+              {flagSrc ? <img className="ss-flag-img" src={flagSrc} alt="" title={regionText} loading="lazy" decoding="async" /> : null}
+              <b title={regionText || undefined}>{regionText || na}</b>
             </>
           ) : null}
         </span>

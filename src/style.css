@@ -633,10 +633,21 @@ html[data-view="list"] .ss-listhead > span {
 }
 
 .ss-flag {
-  font-size: 14px;
-  line-height: 1;
+  width: 18px;
+  height: 13px;
   flex: none;
-  filter: saturate(1.05);
+  display: block;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+  background: var(--panel-3);
+  vertical-align: middle;
+}
+
+.ss-flag-lg {
+  width: 22px;
+  height: 16px;
+  border-radius: 3px;
 }
 
 .ss-flag-txt {

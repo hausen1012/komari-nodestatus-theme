@@ -149,12 +149,6 @@ export function pct(used: any, total: any): number {
 }
 export function level(p: number): string { return p >= 88 ? 'crit' : p >= 65 ? 'warn' : 'ok'; }
 
-export function flagOf(region: any): string {
-  const r = String(region || '').trim().toUpperCase();
-  if (!/^[A-Z]{2}$/.test(r)) return '';
-  return String.fromCodePoint.apply(null, r.split('').map((c) => 0x1f1e6 + c.charCodeAt(0) - 65) as any);
-}
-
 const OS_HINTS: [string, string][] = [
   ['debian', 'Debian'], ['ubuntu', 'Ubuntu'], ['centos', 'CentOS'], ['alpine', 'Alpine Linux'],
   ['armbian', 'Armbian'], ['rocky', 'Rocky'], ['alma', 'AlmaLinux'], ['fedora', 'Fedora'], ['arch', 'Arch'],
