@@ -6,7 +6,7 @@ export const DEFAULTS: ThemeConfig = {
   accent: 'green',
   background_grid: false,
   default_view: 'list',
-  show_summary: false,
+  show_summary: true,
   show_traffic: true,
   show_net: true,
   card_columns: 340

@@ -92,7 +92,7 @@
           "en": "Show overview strip"
         },
         "type": "switch",
-        "default": false
+        "default": true
       },
       {
         "key": "show_traffic",

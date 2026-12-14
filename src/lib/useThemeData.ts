@@ -1,23 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  LS, VERSION, setI18nLang, applyAppearance, applyAccent, t
+  LS, VERSION, applyAppearance, applyAccent, t
 } from './core';
 import { api, fetchMe, getApiBase, requestLogout, resolveBase, submitLogin } from './api';
 import { DEFAULTS, applyConfigToDom, resolveConfig } from './settings';
 import { createMockData, isMock, mockRecords, tickMockStatuses } from './mock';
 import { createRealtime } from './realtime';
 import type {
-  Appearance, IngestPayload, Lang, LiveKind, NodeInfo, NodeStatus,
+  Appearance, IngestPayload, LiveKind, NodeInfo, NodeStatus,
   PingTask, Session, ThemeConfig, View
 } from './types';
-
-function initialLang(): Lang {
-  try {
-    const stored = localStorage.getItem(LS.language);
-    if (stored) return stored === 'en' ? 'en' : 'zh-CN';
-  } catch { /* ignore */ }
-  return (navigator.language || 'zh-CN').toLowerCase().indexOf('zh') === 0 ? 'zh-CN' : 'en';
-}
 
 function storedValue(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -34,7 +26,6 @@ function parseHash(): string | null {
 }
 
 export function useThemeData() {
-  const [lang, setLangState] = useState<Lang>(initialLang);
   const [appearance, setAppearance] = useState<Appearance>('light');
   const [accent, setAccent] = useState('green');
   const [view, setView] = useState<View>('list');
@@ -75,10 +66,6 @@ export function useThemeData() {
   }, []);
 
   const onLive = useCallback((kind: LiveKind) => { void kind; }, []);
-
-  useEffect(() => {
-    setI18nLang(lang);
-  }, [lang]);
 
   useEffect(() => {
     applyAppearance(appearance);
@@ -170,15 +157,6 @@ export function useThemeData() {
     };
   }, [onIngest, onLive]);
 
-  const setLang = useCallback((next: Lang, persist = true) => {
-    setLangState(next === 'en' ? 'en' : 'zh-CN');
-    if (persist) saveValue(LS.language, next === 'en' ? 'en' : 'zh-CN');
-  }, []);
-
-  const toggleLang = useCallback(() => {
-    setLang(lang === 'zh-CN' ? 'en' : 'zh-CN');
-  }, [lang, setLang]);
-
   const toggleTheme = useCallback(() => {
     setAppearance((prev) => {
       const next = prev === 'light' ? 'dark' : 'light';
@@ -255,13 +233,13 @@ export function useThemeData() {
   const activeNode = modalUuid ? nodeMap.get(modalUuid) || null : null;
 
   return {
-    VERSION, lang, appearance, accent, view, cfg,
+    VERSION, appearance, accent, view, cfg,
     nodes, nodeMap, statuses, online, synced,
     query, setQuery, group, setGroup,
     modalUuid, activeNode, openNode, closeNode,
     tasks, setTasks, loading, error, toast, version,
     session, login, logout,
-    setLang, toggleLang, toggleTheme, toggleView,
+    toggleTheme, toggleView,
     showToast, getRecords: mockRecords
   };
 }

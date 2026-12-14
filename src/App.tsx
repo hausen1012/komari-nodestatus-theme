@@ -53,11 +53,9 @@ export default function App() {
 
       <Header
         view={d.view}
-        lang={d.lang}
         appearance={d.appearance}
         session={d.session}
         onToggleView={d.toggleView}
-        onToggleLang={d.toggleLang}
         onToggleTheme={d.toggleTheme}
         onLogin={() => setLoginOpen(true)}
         onLogout={d.logout}
@@ -141,9 +139,8 @@ export default function App() {
         <span className="ss-foot-dot" aria-hidden="true" />
         <span id="ss-foot-version" className="ss-foot-muted">{d.version}</span>
         <span className="ss-foot-actions">
-          <button type="button" onClick={d.toggleView}>{d.view === 'list' ? 'Grid' : 'List'}</button>
-          <button type="button" onClick={d.toggleTheme}>{d.appearance === 'light' ? 'Dark' : 'Light'}</button>
-          <button type="button" onClick={d.toggleLang}>{d.lang === 'zh-CN' ? 'EN' : '中'}</button>
+          <button type="button" onClick={d.toggleView}>{d.view === 'list' ? '网格' : '列表'}</button>
+          <button type="button" onClick={d.toggleTheme}>{d.appearance === 'light' ? '暗色' : '亮色'}</button>
         </span>
       </footer>
 

@@ -1,4 +1,3 @@
-export type Lang = 'zh-CN' | 'en';
 export type Appearance = 'light' | 'dark' | 'system';
 export type View = 'list' | 'grid';
 export type LiveKind = 'idle' | 'ws' | 'poll' | 'dead';

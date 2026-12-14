@@ -4,11 +4,9 @@ import type { Session } from '../lib/types';
 
 interface Props {
   view: 'list' | 'grid';
-  lang: 'zh-CN' | 'en';
   appearance: string;
   session: Session;
   onToggleView: () => void;
-  onToggleLang: () => void;
   onToggleTheme: () => void;
   onLogin: () => void;
   onLogout: () => void;
@@ -16,8 +14,8 @@ interface Props {
 
 export default function Header(props: Props) {
   const {
-    view, lang, appearance, session,
-    onToggleView, onToggleLang, onToggleTheme, onLogin, onLogout
+    view, appearance, session,
+    onToggleView, onToggleTheme, onLogin, onLogout
   } = props;
   return (
     <header className="km-navbar ss-header">
@@ -40,9 +38,6 @@ export default function Header(props: Props) {
           <button className="ss-btn" id="ss-view" type="button" title={t('viewToggle')} aria-label={t('viewToggle')} aria-pressed={view === 'grid'} onClick={onToggleView}>
             <svg className="ss-ico-grid" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.4" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.4" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.4" /></svg>
             <svg className="ss-ico-list" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16" /></svg>
-          </button>
-          <button className="ss-btn" id="ss-lang" type="button" title={t('langToggle')} aria-label={t('langToggle')} onClick={onToggleLang}>
-            <span id="ss-lang-label">{lang === 'zh-CN' ? 'EN' : '中'}</span>
           </button>
           <button className="ss-btn" id="ss-theme" type="button" title={t('themeToggle')} aria-label={t('themeToggle')} onClick={onToggleTheme} data-appearance={appearance}>
             <svg className="ss-ico-moon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20 13.4A8.2 8.2 0 0 1 10.6 4a8.4 8.4 0 1 0 9.4 9.4Z" /></svg>
