@@ -1,0 +1,264 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  t, num, pct, clamp, level, flagOf, osShort, fmtBytes, fmtSpeed,
+  fmtUptime, splitBytes, compactBytes
+} from '../lib/core';
+import { api } from '../lib/api';
+import { isMock } from '../lib/mock';
+import { niceMax, type ChartSeries } from '../lib/charts';
+import type { HistoryRecord, NodeInfo, NodeStatus, PingRecord, PingTask } from '../lib/types';
+import Chart from './Chart';
+
+interface Props {
+  node: NodeInfo;
+  status?: NodeStatus;
+  online: boolean;
+  tasks: PingTask[];
+  setTasks: (tasks: PingTask[]) => void;
+  getRecords: (uuid: string) => any[];
+  onClose: () => void;
+}
+
+interface PingRow {
+  name: string;
+  latest: number;
+  avg: number;
+  loss: number;
+  color: string;
+}
+
+function ResCard({ name, label, value, sub, bar }: { name: string; label: string; value: ReactNode; sub?: string; bar?: number | null }) {
+  return (
+    <div className="ss-d-card" data-res={name}>
+      <span className="k">{label}</span>
+      <span className="v">{value}</span>
+      {sub ? <span className="s">{sub}</span> : null}
+      {bar != null ? (
+        <span className="ss-bar" data-lvl={level(bar)}><i style={{ width: clamp(bar, 0, 100).toFixed(1) + '%' }} /></span>
+      ) : null}
+    </div>
+  );
+}
+
+function smallValue(value: string, small: string): ReactNode {
+  return <>{value}<small>{small}</small></>;
+}
+function bytesVal(v: any): ReactNode {
+  const p = splitBytes(v);
+  return smallValue(p[0], p[1]);
+}
+function speedVal(v: any): ReactNode {
+  const p = splitBytes(v);
+  return smallValue(p[0], p[1] + '/s');
+}
+
+export default function NodeDetail({ node, status, online, tasks, setTasks, getRecords, onClose }: Props) {
+  const [records, setRecords] = useState<HistoryRecord[]>([]);
+  const [pingRows, setPingRows] = useState<PingRow[]>([]);
+
+  useEffect(() => {
+    document.body.classList.add('ss-lock');
+    return () => document.body.classList.remove('ss-lock');
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const uuid = node.uuid;
+
+    if (isMock()) {
+      setRecords(getRecords(uuid));
+      return () => { cancelled = true; };
+    }
+
+    api('api/records/load?uuid=' + encodeURIComponent(uuid) + '&load_type=all&hours=24')
+      .then((json: any) => {
+        if (!cancelled) setRecords((json && json.data && json.data.records) || []);
+      })
+      .catch(() => undefined);
+
+    Promise.all([
+      api('api/records/ping?uuid=' + encodeURIComponent(uuid) + '&hours=6').catch(() => null),
+      tasks.length ? Promise.resolve({ data: tasks }) : api('api/task/ping').catch(() => null)
+    ]).then(([ping, taskPayload]) => {
+      if (cancelled) return;
+      let list = tasks;
+      if (taskPayload && taskPayload.data && Array.isArray(taskPayload.data)) {
+        list = taskPayload.data;
+        setTasks(list);
+      }
+      const recs: PingRecord[] = (ping && ping.data && ping.data.records) || [];
+      if (!recs.length) return;
+      const byTask = new Map<number, PingRecord[]>();
+      recs.forEach((r) => {
+        if (!byTask.has(r.task_id)) byTask.set(r.task_id, []);
+        byTask.get(r.task_id)!.push(r);
+      });
+      const rows: PingRow[] = [];
+      byTask.forEach((items, id) => {
+        const task = list.find((x) => x.id === id);
+        const values = items.map((r) => num(r.value));
+        const good = values.filter((v) => v >= 0);
+        const loss = values.length ? ((values.length - good.length) / values.length) * 100 : 0;
+        const latest = good.length ? good[good.length - 1] : -1;
+        const avg = good.length ? good.reduce((a, b) => a + b, 0) / good.length : -1;
+        const color = latest < 0 ? 'var(--crit)' : latest > 150 ? 'var(--warn)' : 'var(--ok)';
+        rows.push({ name: (task && task.name) || '#' + id, latest, avg, loss, color });
+      });
+      setPingRows(rows);
+    }).catch(() => undefined);
+
+    return () => { cancelled = true; };
+  }, [node.uuid, getRecords, tasks, setTasks]);
+
+  const { cpuSeries, netSeries, maxNet } = useMemo(() => {
+    const stride = Math.max(1, Math.ceil(records.length / 500));
+    const cpu: [number, number][] = [], mem: [number, number][] = [];
+    const netIn: [number, number][] = [], netOut: [number, number][] = [];
+    let nmax = 0;
+    for (let i = 0; i < records.length; i += stride) {
+      const r = records[i];
+      const ts = Date.parse(r.time);
+      if (!isFinite(ts)) continue;
+      cpu.push([ts, clamp(num(r.cpu), 0, 100)]);
+      const mt = num(r.ram_total) || num(node.mem_total);
+      mem.push([ts, pct(r.ram, mt)]);
+      netIn.push([ts, num(r.net_in)]);
+      netOut.push([ts, num(r.net_out)]);
+      nmax = Math.max(nmax, num(r.net_in), num(r.net_out));
+    }
+    const c: ChartSeries[] = [
+      { name: 'cpu', label: 'CPU', color: '--c-cpu', points: cpu },
+      { name: 'mem', label: t('mem'), color: '--c-mem', points: mem }
+    ];
+    const n: ChartSeries[] = [
+      { name: 'in', label: t('down'), color: '--c-in', points: netIn },
+      { name: 'out', label: t('up'), color: '--c-out', points: netOut }
+    ];
+    return { cpuSeries: c, netSeries: n, maxNet: niceMax(nmax) };
+  }, [records, node.mem_total]);
+
+  const st = status;
+  const cpu = num(st && st.cpu && st.cpu.usage);
+  const ramU = num(st && st.ram && st.ram.used), ramT = num(st && st.ram && st.ram.total);
+  const swU = num(st && st.swap && st.swap.used), swT = num(st && st.swap && st.swap.total);
+  const dU = num(st && st.disk && st.disk.used), dT = num(st && st.disk && st.disk.total);
+  const memP = pct(ramU, ramT), swP = pct(swU, swT), diskP = pct(dU, dT);
+  const net = (st && st.network) || {};
+  const limit = num(node.traffic_limit);
+  const usedTotal = num(net.totalDown) + num(net.totalUp);
+  const limitPct = limit > 0 ? pct(usedTotal, limit) : 0;
+
+  const specs: [string, string][] = [
+    [t('dOs'), String(node.os || '')],
+    [t('dArch'), [node.arch, node.virtualization].filter(Boolean).join(' · ')],
+    [t('dKernel'), String(node.kernel_version || '')],
+    [t('dCpuModel'), String(node.cpu_name || '')],
+    [t('dCores'), node.cpu_cores ? (node.cpu_physical_cores ? node.cpu_physical_cores + 'C / ' : '') + node.cpu_cores + 'T' : ''],
+    [t('dRegion'), String(node.region || '')],
+    [t('dGroup'), String(node.group || '')],
+    [t('dTags'), node.tags ? String(node.tags).split(';').filter(Boolean).join(' · ') : ''],
+    [t('dExpire'), node.expired_at ? String(node.expired_at).slice(0, 10) : t('never')],
+    [t('dPrice'), node.price ? num(node.price) + ' ' + (node.currency || '') + (node.billing_cycle ? ' / ' + node.billing_cycle + 'd' : '') : ''],
+    [t('dNodeId'), String(node.uuid)],
+    [t('dUpdated'), st && st.updated_at ? String(st.updated_at).replace('T', ' ').slice(0, 19) : '']
+  ].filter((row) => row[1]) as [string, string][];
+
+  const flag = flagOf(node.region);
+
+  return (
+    <div className="ss-modal" id="ss-modal" onClick={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
+      <div className="ss-modal-panel" role="dialog" aria-modal="true" aria-labelledby="ss-d-name" tabIndex={-1}>
+        <div className="ss-d-head">
+          {flag ? <span className="ss-flag">{flag}</span> : null}
+          <div className="ss-d-title">
+            <h2 id="ss-d-name">{node.name || node.uuid}</h2>
+            <p>{[osShort(node.os), node.cpu_name || '', node.arch || ''].filter(Boolean).join(' · ')}</p>
+          </div>
+          <span className={'ss-pill' + (online ? ' is-live' : '')} data-modal-state>{online ? 'ONLINE' : 'OFFLINE'}</span>
+          <button className="ss-d-close" type="button" data-close aria-label={t('close')} onClick={onClose}>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
+
+        <div className="ss-d-body">
+          <section>
+            <h3 className="ss-d-section-t">{t('secResource')}</h3>
+            <div className="ss-d-cards">
+              <ResCard name="cpu" label={t('cpuUsage')} value={smallValue(cpu.toFixed(1), '%')} bar={cpu} />
+              <ResCard name="mem" label={t('memUsage')} value={smallValue(memP.toFixed(1), '%')} sub={st ? fmtBytes(ramU) + ' / ' + fmtBytes(ramT) : undefined} bar={memP} />
+              <ResCard name="swap" label={t('swapUsage')} value={smallValue(swP.toFixed(1), '%')} sub={st ? fmtBytes(swU) + ' / ' + fmtBytes(swT) : undefined} bar={swP} />
+              <ResCard name="disk" label={t('diskUsage')} value={smallValue(diskP.toFixed(1), '%')} sub={st ? fmtBytes(dU) + ' / ' + fmtBytes(dT) : undefined} bar={diskP} />
+              <ResCard name="load" label={t('loadAvg')} value={st && st.load ? smallValue(num(st.load.load1).toFixed(2), num(st.load.load5).toFixed(2) + ' ' + num(st.load.load15).toFixed(2)) : '\u2014'} />
+              <ResCard name="proc" label={t('procCount')} value={st ? String(num(st.process)) : '\u2014'} />
+              <ResCard name="conn" label={t('connCount')} value={st ? smallValue(String(num(st.connections && st.connections.tcp)), num(st.connections && st.connections.udp) + ' udp') : '\u2014'} />
+              <ResCard name="uptime" label={t('uptimeLabel')} value={st ? fmtUptime(st.uptime) : '\u2014'} />
+            </div>
+          </section>
+
+          <section>
+            <h3 className="ss-d-section-t">{t('secTraffic')}</h3>
+            <div className="ss-d-cards">
+              <ResCard name="rateIn" label={t('downRate')} value={speedVal(net.down)} />
+              <ResCard name="rateOut" label={t('upRate')} value={speedVal(net.up)} />
+              <ResCard name="totalIn" label={t('downTotal')} value={bytesVal(net.totalDown)} />
+              <ResCard name="totalOut" label={t('upTotal')} value={bytesVal(net.totalUp)} />
+              {limit > 0 ? <ResCard name="limit" label={t('limit')} value={bytesVal(limit)} sub={fmtBytes(usedTotal) + ' / ' + fmtBytes(limit)} bar={limitPct} /> : null}
+            </div>
+          </section>
+
+          <section>
+            <h3 className="ss-d-section-t">{t('secHistory')} · {t('last24')}</h3>
+            <div className="ss-d-charts">
+              <Chart
+                chartKey="cpumem"
+                title={t('chartCpuMem')}
+                legend={[{ label: 'CPU', color: '--c-cpu' }, { label: t('mem'), color: '--c-mem' }]}
+                series={cpuSeries}
+                max={100}
+                yFmt={(v) => Math.round(v) + '%'}
+                tipFmt={(v) => v.toFixed(1) + '%'}
+              />
+              <Chart
+                chartKey="net"
+                title={t('chartNet')}
+                legend={[{ label: t('down'), color: '--c-in' }, { label: t('up'), color: '--c-out' }]}
+                series={netSeries}
+                max={maxNet}
+                yFmt={(v) => { const p = splitBytes(v); return p[0] + p[1].charAt(0); }}
+                tipFmt={(v) => fmtSpeed(v)}
+              />
+            </div>
+          </section>
+
+          {pingRows.length > 0 ? (
+            <section data-ping>
+              <h3 className="ss-d-section-t">{t('secPing')}</h3>
+              <div className="ss-d-ping">
+                {pingRows.map((row) => (
+                  <div className="ss-ping-row" key={row.name}>
+                    <span className="ss-ping-name" title={row.name}>{row.name}</span>
+                    <b style={{ color: row.color }}>{row.latest >= 0 ? row.latest + ' ' + t('msUnit') : '\u2014'}</b>
+                    <span className="muted">{t('pingAvg')} {row.avg >= 0 ? row.avg.toFixed(0) : '\u2014'}</span>
+                    <span className="muted">{t('pingLoss')} {row.loss.toFixed(row.loss > 0 ? 1 : 0)}%</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <section>
+            <h3 className="ss-d-section-t">{t('secSpecs')}</h3>
+            <dl className="ss-d-specs">
+              {specs.map(([k, v]) => (
+                <div className="ss-spec" key={k}>
+                  <dt>{k}</dt>
+                  <dd title={v}>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

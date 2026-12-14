@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dev/bin/
+dev/runtime/
+.playwright-cli/
+*.log
+serverstatus-theme.zip

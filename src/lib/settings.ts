@@ -1,0 +1,68 @@
+import { clamp, num } from './core';
+import type { ThemeConfig } from './types';
+
+export const DEFAULTS: ThemeConfig = {
+  default_appearance: 'light',
+  accent: 'green',
+  background_grid: false,
+  default_view: 'list',
+  show_summary: false,
+  show_traffic: true,
+  show_net: true,
+  card_columns: 340
+};
+
+export function asBool(value: any, fallback: boolean): boolean {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'number') return value !== 0;
+  const s = String(value).trim().toLowerCase();
+  if (s === 'true' || s === '1' || s === 'on' || s === 'yes') return true;
+  if (s === 'false' || s === '0' || s === 'off' || s === 'no') return false;
+  return fallback;
+}
+
+export function normalizeSettings(data: any): Record<string, any> {
+  let raw = data || {};
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch { raw = {}; }
+  }
+  if (!raw || typeof raw !== 'object') raw = {};
+
+  let found = false;
+  let candidate = raw.theme_settings !== undefined ? raw.theme_settings : raw.settings;
+  if (typeof candidate === 'string') {
+    try { candidate = JSON.parse(candidate); } catch { candidate = null; }
+  }
+  if (candidate && typeof candidate === 'object') { raw = candidate; found = true; }
+
+  if (!found || raw.theme_settings) {
+    const themeName = raw.theme || raw.theme_short || raw.short;
+    if (themeName && raw[themeName] && typeof raw[themeName] === 'object' && !Array.isArray(raw[themeName])) {
+      raw = raw[themeName];
+      found = true;
+    }
+  }
+  if (raw && raw.theme_settings && typeof raw.theme_settings === 'object') raw = raw.theme_settings;
+  return raw;
+}
+
+export function resolveConfig(publicData: any): ThemeConfig {
+  const settings = normalizeSettings(publicData);
+  const cfg: ThemeConfig = Object.assign({}, DEFAULTS, settings);
+  cfg.background_grid = asBool(cfg.background_grid, DEFAULTS.background_grid);
+  cfg.show_summary = asBool(cfg.show_summary, DEFAULTS.show_summary);
+  cfg.show_traffic = asBool(cfg.show_traffic, DEFAULTS.show_traffic);
+  cfg.show_net = asBool(cfg.show_net, DEFAULTS.show_net);
+  if (typeof cfg.default_view === 'string') cfg.default_view = cfg.default_view.trim().toLowerCase();
+  if (typeof cfg.default_appearance === 'string') cfg.default_appearance = cfg.default_appearance.trim().toLowerCase();
+  if (typeof cfg.accent === 'string') cfg.accent = cfg.accent.trim().toLowerCase();
+  cfg.card_columns = clamp(num(cfg.card_columns) || 340, 260, 620);
+  return cfg;
+}
+
+export function applyConfigToDom(cfg: ThemeConfig, appearance: string, view: string): void {
+  document.documentElement.dataset.view = view === 'grid' ? 'grid' : 'list';
+  document.documentElement.dataset.grid = cfg.background_grid === false ? 'off' : 'on';
+  document.documentElement.style.setProperty('--card-min', cfg.card_columns + 'px');
+}

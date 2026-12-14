@@ -1,0 +1,130 @@
+{
+  "name": {
+    "zh-CN": "ServerStatus 经典风格",
+    "en": "ServerStatus Classic"
+  },
+  "short": "ServerStatus",
+  "description": {
+    "zh-CN": "复刻经典 ServerStatus 的数据密度与工业控制台质感：分段进度条、等宽数字、行式节点列表与实时状态灯。",
+    "en": "A modern take on the classic ServerStatus look: segmented bars, tabular numerals, dense node rows and live status lights."
+  },
+  "version": "1.0.6",
+  "author": "serverstatus",
+  "url": "https://github.com/komari-monitor/komari",
+  "preview": "preview.png",
+  "configuration": {
+    "type": "managed",
+    "icon": "/themes/ServerStatus/dist/assets/logo.svg",
+    "name": {
+      "zh-CN": "主题设置",
+      "en": "Theme Settings"
+    },
+    "data": [
+      {
+        "name": {
+          "zh-CN": "外观",
+          "en": "Appearance"
+        },
+        "type": "title"
+      },
+      {
+        "key": "default_appearance",
+        "name": {
+          "zh-CN": "默认配色",
+          "en": "Default appearance"
+        },
+        "type": "select",
+        "options": "dark,light,system",
+        "default": "light",
+        "help": {
+          "zh-CN": "访客未手动切换过主题时使用。访客手动切换后以本地设置为准。",
+          "en": "Used until the visitor switches manually; local choice always wins."
+        }
+      },
+      {
+        "key": "accent",
+        "name": {
+          "zh-CN": "强调色",
+          "en": "Accent"
+        },
+        "type": "select",
+        "options": "green,cyan,blue,violet,amber,rose",
+        "default": "green",
+        "help": {
+          "zh-CN": "状态灯、进度条与高亮元素的主色调。",
+          "en": "Hue for status lights, bars and highlights."
+        }
+      },
+      {
+        "key": "background_grid",
+        "name": {
+          "zh-CN": "背景网格纹理",
+          "en": "Background grid texture"
+        },
+        "type": "switch",
+        "default": false
+      },
+      {
+        "name": {
+          "zh-CN": "展示",
+          "en": "Display"
+        },
+        "type": "title"
+      },
+      {
+        "key": "default_view",
+        "name": {
+          "zh-CN": "默认视图",
+          "en": "Default view"
+        },
+        "type": "select",
+        "options": "list,grid",
+        "default": "list",
+        "help": {
+          "zh-CN": "list 为经典 ServerStatus 行式布局，grid 为卡片布局。",
+          "en": "list = classic ServerStatus rows, grid = cards."
+        }
+      },
+      {
+        "key": "show_summary",
+        "name": {
+          "zh-CN": "显示顶部总览",
+          "en": "Show overview strip"
+        },
+        "type": "switch",
+        "default": false
+      },
+      {
+        "key": "show_traffic",
+        "name": {
+          "zh-CN": "显示累计流量",
+          "en": "Show total traffic"
+        },
+        "type": "switch",
+        "default": true
+      },
+      {
+        "key": "show_net",
+        "name": {
+          "zh-CN": "显示实时速率",
+          "en": "Show live rate"
+        },
+        "type": "switch",
+        "default": true
+      },
+      {
+        "key": "card_columns",
+        "name": {
+          "zh-CN": "卡片最小宽度",
+          "en": "Card min width"
+        },
+        "type": "number",
+        "default": 340,
+        "help": {
+          "zh-CN": "仅卡片视图生效，单位 px，建议 300 - 460。",
+          "en": "Grid view only, in px. 300-460 recommended."
+        }
+      }
+    ]
+  }
+}
