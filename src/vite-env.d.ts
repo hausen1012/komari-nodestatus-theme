@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
 interface Window {
-  __ServerStatusTheme?: {
+  __NodeStatusTheme?: {
     version?: string;
     config?: unknown;
     raw?: unknown;

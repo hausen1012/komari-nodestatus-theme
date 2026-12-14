@@ -1,20 +1,20 @@
 {
   "name": {
-    "zh-CN": "ServerStatus 经典风格",
-    "en": "ServerStatus Classic"
+    "zh-CN": "NodeStatus",
+    "en": "NodeStatus"
   },
-  "short": "ServerStatus",
+  "short": "NodeStatus",
   "description": {
-    "zh-CN": "复刻经典 ServerStatus 的数据密度与工业控制台质感：分段进度条、等宽数字、行式节点列表与实时状态灯。",
-    "en": "A modern take on the classic ServerStatus look: segmented bars, tabular numerals, dense node rows and live status lights."
+    "zh-CN": "致敬经典行式探针的数据密度与工业控制台质感：分段进度条、等宽数字、行式节点列表与实时状态灯。",
+    "en": "A modern take on the classic node status monitor: segmented bars, tabular numerals, dense node rows and live status lights."
   },
   "version": "1.0.6",
-  "author": "serverstatus",
+  "author": "NodeStatus",
   "url": "https://github.com/komari-monitor/komari",
   "preview": "preview.png",
   "configuration": {
     "type": "managed",
-    "icon": "/themes/ServerStatus/dist/assets/logo.svg",
+    "icon": "/themes/NodeStatus/dist/assets/logo.svg",
     "name": {
       "zh-CN": "主题设置",
       "en": "Theme Settings"
@@ -81,8 +81,8 @@
         "options": "list,grid",
         "default": "list",
         "help": {
-          "zh-CN": "list 为经典 ServerStatus 行式布局，grid 为卡片布局。",
-          "en": "list = classic ServerStatus rows, grid = cards."
+          "zh-CN": "list 为经典行式布局，grid 为卡片布局。",
+          "en": "list = classic row layout, grid = cards."
         }
       },
       {

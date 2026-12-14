@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Local Komari server + agent harness for developing the ServerStatus theme.
+  Local Komari server + agent harness for developing the NodeStatus theme.
 
 .DESCRIPTION
   Keeps a real Komari instance (server + agent + this theme) running on this
@@ -61,7 +61,7 @@ $ServerVersion = '1.6.2'
 $AgentVersion = '1.6.20'
 $AdminUser = 'admin'
 $AdminPass = 'Komari123456!'
-$ThemeShort = 'ServerStatus'
+$ThemeShort = 'NodeStatus'
 $BaseUrl = "http://127.0.0.1:$Port"
 
 # ------------------------------------------------------------------ helpers --
@@ -211,8 +211,8 @@ function Invoke-ThemeDeploy([object]$Session) {
   Write-Step 'Building theme package'
   & (Join-Path $RepoRoot 'build.ps1') | Out-Null
 
-  $zip = Join-Path $RepoRoot 'serverstatus-theme.zip'
-  if (-not (Test-Path $zip)) { throw 'serverstatus-theme.zip was not produced by build.ps1' }
+  $zip = Join-Path $RepoRoot 'nodestatus-theme.zip'
+  if (-not (Test-Path $zip)) { throw 'nodestatus-theme.zip was not produced by build.ps1' }
 
   $target = Join-Path $ThemeDir $ThemeShort
   if (Test-Path $target) { Remove-Item $target -Recurse -Force }

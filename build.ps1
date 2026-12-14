@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
-$out = Join-Path $root 'serverstatus-theme.zip'
+$out = Join-Path $root 'nodestatus-theme.zip'
 
 Push-Location $root
 try {

@@ -1,7 +1,7 @@
 {
-  "name": "komari-serverstatus-theme",
+  "name": "komari-nodestatus-theme",
   "private": true,
-  "description": "ServerStatus style theme for Komari (React + TypeScript)",
+  "description": "NodeStatus style theme for Komari (React + TypeScript)",
   "scripts": {
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ./dev/komari.ps1 -Action start && vite --host 127.0.0.1 --open",
     "dev:vite": "vite --host 127.0.0.1 --open",

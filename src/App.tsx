@@ -14,9 +14,9 @@ export default function App() {
   const [loginOpen, setLoginOpen] = useState(false);
 
   useEffect(() => {
-    window.__ServerStatusTheme = window.__ServerStatusTheme || {};
-    window.__ServerStatusTheme.version = d.VERSION;
-    window.__ServerStatusTheme.config = d.cfg;
+    window.__NodeStatusTheme = window.__NodeStatusTheme || {};
+    window.__NodeStatusTheme.version = d.VERSION;
+    window.__NodeStatusTheme.config = d.cfg;
   }, [d.VERSION, d.cfg]);
 
   useEffect(() => {
@@ -135,7 +135,7 @@ export default function App() {
       </main>
 
       <footer className="km-footer ss-footer">
-        <span className="ss-foot-brand">ServerStatus Theme</span>
+        <span className="ss-foot-brand">NodeStatus Theme</span>
         <span className="ss-foot-dot" aria-hidden="true" />
         <span>Powered by Komari Monitor.</span>
         <span className="ss-foot-dot" aria-hidden="true" />

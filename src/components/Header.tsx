@@ -22,7 +22,7 @@ export default function Header(props: Props) {
   return (
     <header className="km-navbar ss-header">
       <div className="ss-head-in">
-        <a className="ss-brand" href="#" aria-label="ServerStatus">
+        <a className="ss-brand" href="#" aria-label="NodeStatus">
           <span className="ss-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <rect x="3" y="4" width="18" height="5" rx="1.4" />
@@ -31,7 +31,7 @@ export default function Header(props: Props) {
             </svg>
           </span>
           <span className="ss-brand-text">
-            <strong>SERVER STATUS</strong>
+            <strong>NODE STATUS</strong>
             <em>{t('brandSub')}</em>
           </span>
         </a>

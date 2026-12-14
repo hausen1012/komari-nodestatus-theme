@@ -4,4 +4,4 @@ dev/bin/
 dev/runtime/
 .playwright-cli/
 *.log
-serverstatus-theme.zip
+nodestatus-theme.zip
