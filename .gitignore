@@ -5,3 +5,4 @@ dev/runtime/
 .playwright-cli/
 *.log
 nodestatus-theme.zip
+deploy.config.json

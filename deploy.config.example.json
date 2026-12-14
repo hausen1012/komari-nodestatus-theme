@@ -1,0 +1,10 @@
+{
+  "host": "your-server-ip-or-domain",
+  "user": "root",
+  "port": 22,
+  "password": "",
+  "identityFile": "",
+  "passphrase": "",
+  "remoteDir": "/opt/komari/data/theme/NodeStatus",
+  "cleanDist": true
+}
