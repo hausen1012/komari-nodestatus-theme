@@ -37,7 +37,13 @@ export const I18N: Record<string, Record<string, string>> = {
     dOs: '系统', dArch: '架构', dVirt: '虚拟化', dKernel: '内核', dCpuModel: 'CPU 型号',
     dCores: '核心', dRegion: '地区', dGroup: '分组', dTags: '标签', dExpire: '到期',
     dPrice: '价格', dNodeId: '节点 ID', dUpdated: '最近上报', never: '永久', close: '关闭',
-    last24: '最近 24 小时', loading: '加载中…', refreshed: '已刷新', msUnit: 'ms'
+    last24: '最近 24 小时', loading: '加载中…', refreshed: '已刷新', msUnit: 'ms',
+    login: '登录', logout: '退出登录', adminPanel: '管理后台', guest: '访客',
+    loginTitle: '管理员登录', loginDesc: '登录后可访问管理后台与受保护的数据。',
+    username: '用户名', password: '密码', twoFactor: '两步验证码',
+    twoFactorHint: '未开启两步验证可留空。', loginSubmit: '登录', loginBusy: '登录中…',
+    loginFailed: '登录失败，请检查用户名或密码。', loginNeed2fa: '请输入两步验证码。',
+    loginSuccess: '已登录', logoutSuccess: '已退出登录', loginClose: '关闭登录窗口'
   },
   en: {
     brandSub: 'Node Monitor',
@@ -65,7 +71,13 @@ export const I18N: Record<string, Record<string, string>> = {
     dOs: 'OS', dArch: 'Arch', dVirt: 'Virt', dKernel: 'Kernel', dCpuModel: 'CPU',
     dCores: 'Cores', dRegion: 'Region', dGroup: 'Group', dTags: 'Tags', dExpire: 'Expires',
     dPrice: 'Price', dNodeId: 'Node ID', dUpdated: 'Updated', never: 'never', close: 'Close',
-    last24: 'Last 24 hours', loading: 'Loading…', refreshed: 'Refreshed', msUnit: 'ms'
+    last24: 'Last 24 hours', loading: 'Loading…', refreshed: 'Refreshed', msUnit: 'ms',
+    login: 'Sign in', logout: 'Sign out', adminPanel: 'Admin', guest: 'Guest',
+    loginTitle: 'Admin sign in', loginDesc: 'Sign in to reach the admin panel and protected data.',
+    username: 'Username', password: 'Password', twoFactor: '2FA code',
+    twoFactorHint: 'Leave empty if two-factor is disabled.', loginSubmit: 'Sign in', loginBusy: 'Signing in…',
+    loginFailed: 'Sign in failed, check your credentials.', loginNeed2fa: 'Two-factor code required.',
+    loginSuccess: 'Signed in', logoutSuccess: 'Signed out', loginClose: 'Close sign-in dialog'
   }
 };
 

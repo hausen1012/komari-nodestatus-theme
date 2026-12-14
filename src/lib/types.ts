@@ -79,6 +79,12 @@ export interface HistoryRecord {
   [key: string]: any;
 }
 
+export interface Session {
+  username: string;
+  logged_in: boolean;
+  twofa_enabled?: boolean;
+}
+
 export interface IngestPayload {
   data?: Record<string, NodeStatus>;
   online?: string[];

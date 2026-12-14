@@ -1,5 +1,5 @@
 import { num } from './core';
-import type { IngestPayload, NodeStatus } from './types';
+import type { IngestPayload, NodeStatus, Session } from './types';
 
 let API = '/';
 export function getApiBase(): string { return API; }
@@ -55,6 +55,68 @@ export function api<T = any>(path: string, init?: RequestInit): Promise<T> {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
   });
+}
+
+export function adminUrl(): string {
+  return API + 'admin';
+}
+
+export async function fetchMe(): Promise<Session | null> {
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+  try {
+    const res = await fetch(API + 'api/me', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: ctrl ? ctrl.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+    if (!res.ok) return null;
+    const json: any = await res.json();
+    if (!json || typeof json !== 'object') return null;
+    const logged = json.logged_in === true;
+    return {
+      username: String(json.username || (logged ? 'admin' : 'Guest')),
+      logged_in: logged,
+      twofa_enabled: json.twofa_enabled === true || json['2fa_enabled'] === true
+    };
+  } catch {
+    if (timer) clearTimeout(timer);
+    return null;
+  }
+}
+
+export async function submitLogin(username: string, password: string, code?: string): Promise<{ ok: boolean; message: string }> {
+  const body: Record<string, string> = { username, password };
+  if (code) body['2fa_code'] = code;
+  try {
+    const res = await fetch(API + 'api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      cache: 'no-store',
+      credentials: 'same-origin',
+      body: JSON.stringify(body)
+    });
+    let json: any = null;
+    try { json = await res.json(); } catch { /* non-json response */ }
+    if (res.ok && json && json.status === 'success') return { ok: true, message: '' };
+    return { ok: false, message: (json && json.message) || ('HTTP ' + res.status) };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'network error' };
+  }
+}
+
+export async function requestLogout(): Promise<void> {
+  try {
+    await fetch(API + 'api/logout', {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'follow'
+    });
+  } catch {
+    /* cookie may still be cleared server-side */
+  }
 }
 
 export function normalizeStatus(st: any): NodeStatus | null {

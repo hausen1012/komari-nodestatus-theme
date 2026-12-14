@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LS, VERSION, setI18nLang, applyAppearance, applyAccent, t
 } from './core';
-import { api, getApiBase, resolveBase } from './api';
+import { api, fetchMe, getApiBase, requestLogout, resolveBase, submitLogin } from './api';
 import { DEFAULTS, applyConfigToDom, resolveConfig } from './settings';
 import { createMockData, isMock, mockRecords, tickMockStatuses } from './mock';
 import { createRealtime } from './realtime';
 import type {
   Appearance, IngestPayload, Lang, LiveKind, NodeInfo, NodeStatus,
-  PingTask, ThemeConfig, View
+  PingTask, Session, ThemeConfig, View
 } from './types';
 
 function initialLang(): Lang {
@@ -43,7 +43,6 @@ export function useThemeData() {
   const [statuses, setStatuses] = useState<Record<string, NodeStatus>>({});
   const [online, setOnline] = useState<Set<string>>(new Set());
   const [synced, setSynced] = useState(false);
-  const [live, setLive] = useState<LiveKind>('idle');
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('');
   const [modalUuid, setModalUuid] = useState<string | null>(null);
@@ -52,13 +51,12 @@ export function useThemeData() {
   const [error, setError] = useState(false);
   const [toast, setToast] = useState('');
   const [version, setVersion] = useState('');
-  const [clock, setClock] = useState('');
+  const [session, setSession] = useState<Session>({ username: '', logged_in: false });
 
   const nodesRef = useRef<NodeInfo[]>([]);
   const statusesRef = useRef<Record<string, NodeStatus>>({});
   const onlineRef = useRef<string[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rtRef = useRef<ReturnType<typeof createRealtime> | null>(null);
 
   useEffect(() => { nodesRef.current = nodes; }, [nodes]);
   useEffect(() => { statusesRef.current = statuses; }, [statuses]);
@@ -76,7 +74,7 @@ export function useThemeData() {
     setSynced(true);
   }, []);
 
-  const onLive = useCallback((kind: LiveKind) => setLive(kind), []);
+  const onLive = useCallback((kind: LiveKind) => { void kind; }, []);
 
   useEffect(() => {
     setI18nLang(lang);
@@ -87,13 +85,6 @@ export function useThemeData() {
     applyAccent(accent);
     applyConfigToDom(cfg, appearance, view);
   }, [appearance, accent, cfg, view]);
-
-  useEffect(() => {
-    const tick = () => setClock(new Date().toLocaleTimeString('en-GB', { hour12: false }));
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, []);
 
   useEffect(() => {
     const onHash = () => setModalUuid(parseHash());
@@ -119,7 +110,6 @@ export function useThemeData() {
         setStatuses(bundle.statuses);
         setOnline(new Set(bundle.online));
         setSynced(true);
-        setLive('ws');
         setLoading(false);
         setError(false);
         mockTimer = setInterval(() => {
@@ -131,6 +121,10 @@ export function useThemeData() {
       try {
         await resolveBase();
         if (cancelled) return;
+
+        const me = await fetchMe();
+        if (cancelled) return;
+        if (me) setSession(me);
 
         const pub = await api('api/public?_t=' + Date.now()).catch(() => null);
         if (cancelled) return;
@@ -156,7 +150,6 @@ export function useThemeData() {
         setError(false);
 
         rt = createRealtime({ getBase: getApiBase, onIngest, onLive });
-        rtRef.current = rt;
         rt.start();
 
         const ver = await api('api/version').catch(() => null);
@@ -202,17 +195,33 @@ export function useThemeData() {
     });
   }, []);
 
-  const refresh = useCallback(() => {
-    showToast(t('refreshed'));
-    if (rtRef.current) {
-      rtRef.current.sendGet();
-      rtRef.current.pollOnce();
+  const login = useCallback(async (
+    username: string, password: string, code?: string
+  ): Promise<{ ok: boolean; message: string }> => {
+    const name = username.trim();
+    if (!name || !password) return { ok: false, message: t('loginFailed') };
+
+    if (isMock()) {
+      setSession({ username: name, logged_in: true });
+      showToast(t('loginSuccess'));
+      return { ok: true, message: '' };
     }
-    api('api/nodes').then((json: any) => {
-      const list: NodeInfo[] = Array.isArray(json) ? json : (json?.data || []);
-      setNodes(list.filter((n) => n && n.uuid));
-      setError(false);
-    }).catch(() => undefined);
+
+    const res = await submitLogin(name, password, code ? code.trim() : '');
+    if (!res.ok) return res;
+
+    setSession({ username: name, logged_in: true });
+    showToast(t('loginSuccess'));
+    setTimeout(() => location.reload(), 400);
+    return { ok: true, message: '' };
+  }, [showToast]);
+
+  const logout = useCallback(() => {
+    const mock = isMock();
+    if (!mock) requestLogout().catch(() => undefined);
+    setSession({ username: '', logged_in: false });
+    showToast(t('logoutSuccess'));
+    if (!mock) setTimeout(() => location.reload(), 400);
   }, [showToast]);
 
   const openNode = useCallback((uuid: string) => {
@@ -247,11 +256,12 @@ export function useThemeData() {
 
   return {
     VERSION, lang, appearance, accent, view, cfg,
-    nodes, nodeMap, statuses, online, synced, live,
+    nodes, nodeMap, statuses, online, synced,
     query, setQuery, group, setGroup,
     modalUuid, activeNode, openNode, closeNode,
-    tasks, setTasks, loading, error, toast, version, clock,
+    tasks, setTasks, loading, error, toast, version,
+    session, login, logout,
     setLang, toggleLang, toggleTheme, toggleView,
-    refresh, showToast, getRecords: mockRecords
+    showToast, getRecords: mockRecords
   };
 }
