@@ -508,6 +508,8 @@ html[data-theme="dark"][data-view="list"] {
 .ss-listhead { display: none; }
 
 html[data-view="list"] .ss-table-wrap {
+  container-type: inline-size;
+  container-name: ss-table;
   overflow-x: auto;
   padding: 0;
   border: 1px solid var(--tbl-border);
@@ -1529,6 +1531,159 @@ body.ss-lock { overflow: hidden; }
   .ss-stat-sub { font-size: 10px; }
   .ss-auth-label { display: none; }
   .ss-btn-auth { padding: 0; width: 32px; justify-content: center; }
+}
+
+@media (max-width: 1119px) {
+  html[data-view="list"] .ss-table-wrap {
+    overflow-x: hidden;
+  }
+}
+
+@container ss-table (min-width: 761px) and (max-width: 1119px) {
+  html[data-view="list"] .ss-table-wrap > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  html[data-view="list"] .ss-listhead,
+  html[data-view="list"] .ss-node.ss-tr {
+    grid-template-columns: 5% 16.5% 10% 6.5% 6.5% 6% 13% 14.5% 7.3333% 7.3333% 7.3333%;
+    padding: 0 2px;
+  }
+
+  html[data-view="list"] .ss-listhead {
+    font-size: clamp(11px, 1.35cqi, 13px);
+    line-height: 18px;
+  }
+
+  html[data-view="list"] .ss-listhead > span,
+  html[data-view="list"] .ss-node.ss-tr > .ss-td {
+    min-width: 0;
+    padding: 4px 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-view="list"] .ss-node.ss-tr > .ss-td,
+  html[data-view="list"] .ss-td-loc b,
+  html[data-view="list"] .ss-td-num {
+    font-size: clamp(11px, 1.35cqi, 13px);
+    line-height: 18px;
+  }
+
+  html[data-view="list"] .ss-td-os,
+  html[data-view="list"] .ss-td-loc {
+    gap: 3px;
+  }
+
+  html[data-view="list"] .ss-flag-img {
+    width: 18px;
+    height: 13.5px;
+  }
+
+  html[data-view="list"] .ss-mini-bar > em {
+    left: 3px;
+    font-size: clamp(8px, 1cqi, 10px);
+  }
+}
+
+@container ss-table (max-width: 760px) {
+  html[data-view="list"] .ss-table-wrap > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  html[data-view="list"] .ss-listhead,
+  html[data-view="list"] .ss-node.ss-tr {
+    grid-template-columns: 8% 24% 7% 8.5% 20% 10.83% 10.83% 10.83%;
+    padding: 0 2px;
+  }
+
+  html[data-view="list"] .ss-listhead > span:nth-child(3),
+  html[data-view="list"] .ss-listhead > span:nth-child(5),
+  html[data-view="list"] .ss-listhead > span:nth-child(8),
+  html[data-view="list"] .ss-node.ss-tr > .ss-td:nth-child(3),
+  html[data-view="list"] .ss-node.ss-tr > .ss-td:nth-child(5),
+  html[data-view="list"] .ss-node.ss-tr > .ss-td:nth-child(8) {
+    display: none;
+  }
+
+  html[data-view="list"] .ss-listhead {
+    height: clamp(26px, 6cqi, 30px);
+    font-size: clamp(8px, 2.1cqi, 10px);
+    line-height: 16px;
+  }
+
+  html[data-view="list"] .ss-node.ss-tr {
+    height: clamp(27px, 6cqi, 29px);
+  }
+
+  html[data-view="list"] .ss-listhead > span,
+  html[data-view="list"] .ss-node.ss-tr > .ss-td {
+    min-width: 0;
+    padding: 3px 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  html[data-view="list"] .ss-node.ss-tr > .ss-td,
+  html[data-view="list"] .ss-td-num {
+    font-size: clamp(8px, 2.1cqi, 10px);
+    line-height: 16px;
+  }
+
+  html[data-view="list"] .ss-dot {
+    width: clamp(9px, 2.5cqi, 12px);
+    height: clamp(9px, 2.5cqi, 12px);
+  }
+
+  html[data-view="list"] .ss-td-loc {
+    gap: 0;
+    justify-content: center;
+  }
+
+  html[data-view="list"] .ss-td-loc b {
+    display: none;
+  }
+
+  html[data-view="list"] .ss-flag-img {
+    width: clamp(13px, 3cqi, 14px);
+    height: clamp(9.75px, 2.25cqi, 10.5px);
+  }
+
+  html[data-view="list"] .ss-pair {
+    gap: 2px;
+  }
+
+  html[data-view="list"] .ss-pair i {
+    font-size: clamp(7.5px, 1.8cqi, 9.5px);
+  }
+
+  html[data-view="list"] .ss-mini-bar {
+    height: 14px;
+    border-radius: 3px;
+  }
+
+  html[data-view="list"] .ss-mini-bar > em {
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: clamp(7.5px, 1.9cqi, 9px);
+    line-height: 14px;
+    letter-spacing: -0.02em;
+  }
+
+  html[data-view="list"] .ss-pct-dec {
+    display: none;
+  }
+}
+
+@container ss-table (max-width: 360px) {
+  html[data-view="list"] .ss-listhead > span,
+  html[data-view="list"] .ss-node.ss-tr > .ss-td {
+    padding-left: 0.5px;
+    padding-right: 0.5px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

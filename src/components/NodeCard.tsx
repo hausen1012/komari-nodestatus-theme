@@ -56,10 +56,19 @@ function BarPct({ value, title }: { value: number; title?: string }) {
   const valid = isFinite(value);
   const v = valid ? clamp(value, 0, 100) : 0;
   const tone = v >= 90 ? 'crit' : v >= 80 ? 'warn' : 'ok';
+  const full = valid ? v.toFixed(2) : '';
+  const dotIdx = full.indexOf('.');
   return (
     <span className="ss-mini-bar" data-lvl={tone} title={title}>
       <i style={{ width: v.toFixed(1) + '%' }} />
-      <em>{valid ? v.toFixed(2) + '%' : '\u2014'}</em>
+      <em>
+        {valid ? (
+          <>
+            {full.slice(0, dotIdx)}
+            <span className="ss-pct-dec">{full.slice(dotIdx)}</span>%
+          </>
+        ) : '\u2014'}
+      </em>
     </span>
   );
 }
