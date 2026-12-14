@@ -97,10 +97,10 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
     const net = status && status.network;
     const uptimeText = hasData && status ? fmtUptimeShort(status.uptime) : na;
     const loadText = hasData && status && status.load ? num(status.load.load1).toFixed(2) : na;
-    const speedDown = hasData && cfg.show_net !== false ? compactBytes(net && net.down) : na;
-    const speedUp = hasData && cfg.show_net !== false ? compactBytes(net && net.up) : na;
-    const trafficDown = hasData && cfg.show_traffic !== false ? compactBytes(net && net.totalDown) : na;
-    const trafficUp = hasData && cfg.show_traffic !== false ? compactBytes(net && net.totalUp) : na;
+    const speedDown = hasData ? compactBytes(net && net.down) : na;
+    const speedUp = hasData ? compactBytes(net && net.up) : na;
+    const trafficDown = hasData ? compactBytes(net && net.totalDown) : na;
+    const trafficUp = hasData ? compactBytes(net && net.totalUp) : na;
     const osLabel = osShort(node.os) || 'Linux';
     const click = () => onOpen(node.uuid);
     const keydown = (ev: React.KeyboardEvent) => {
@@ -167,25 +167,21 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
         <Metric name="disk" label={t('disk')} value={fmtMetric(diskV)} bar={num(diskV)} title={status ? fmtBytes(diskUsed) + ' / ' + fmtBytes(diskTotal) : undefined} />
       </div>
 
-      {cfg.show_net !== false && (
-        <div className="ss-net">
-          <Speed dir="in" icon={ICO_IN} value={status && status.network && status.network.down} />
-          <Speed dir="out" icon={ICO_OUT} value={status && status.network && status.network.up} />
-        </div>
-      )}
+      <div className="ss-net">
+        <Speed dir="in" icon={ICO_IN} value={status && status.network && status.network.down} />
+        <Speed dir="out" icon={ICO_OUT} value={status && status.network && status.network.up} />
+      </div>
 
       <footer className="ss-node-foot">
         <span className="ss-f"><i>{t('load')}</i><b data-f="load">{status && status.load ? num(status.load.load1).toFixed(2) : '\u2014'}</b></span>
         <span className="ss-f"><i>{t('uptime')}</i><b data-f="uptime">{status ? fmtUptime(status.uptime) : '\u2014'}</b></span>
         <span className="ss-f"><i>{t('conn')}</i><b data-f="conn">{status ? String(num(status.connections && status.connections.tcp)) : '\u2014'}</b></span>
-        {cfg.show_traffic !== false && (
-          <span className="ss-f" data-f="trafficWrap">
-            <i>{t('traffic')}</i>
-            <b data-f="traffic">
-              ↓{compactBytes(status && status.network && status.network.totalDown)} ↑{compactBytes(status && status.network && status.network.totalUp)}
-            </b>
-          </span>
-        )}
+        <span className="ss-f" data-f="trafficWrap">
+          <i>{t('traffic')}</i>
+          <b data-f="traffic">
+            ↓{compactBytes(status && status.network && status.network.totalDown)} ↑{compactBytes(status && status.network && status.network.totalUp)}
+          </b>
+        </span>
       </footer>
     </article>
   );

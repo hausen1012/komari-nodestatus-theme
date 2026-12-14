@@ -104,24 +104,6 @@
         "default": true
       },
       {
-        "key": "show_traffic",
-        "name": {
-          "zh-CN": "显示累计流量",
-          "en": "Show total traffic"
-        },
-        "type": "switch",
-        "default": true
-      },
-      {
-        "key": "show_net",
-        "name": {
-          "zh-CN": "显示实时速率",
-          "en": "Show live rate"
-        },
-        "type": "switch",
-        "default": true
-      },
-      {
         "key": "card_columns",
         "name": {
           "zh-CN": "卡片最小宽度",

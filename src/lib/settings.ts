@@ -8,8 +8,6 @@ export const DEFAULTS: ThemeConfig = {
   default_view: 'list',
   show_summary: true,
   show_search: true,
-  show_traffic: true,
-  show_net: true,
   card_columns: 340
 };
 
@@ -54,8 +52,6 @@ export function resolveConfig(publicData: any): ThemeConfig {
   cfg.background_grid = asBool(cfg.background_grid, DEFAULTS.background_grid);
   cfg.show_summary = asBool(cfg.show_summary, DEFAULTS.show_summary);
   cfg.show_search = asBool(cfg.show_search, DEFAULTS.show_search);
-  cfg.show_traffic = asBool(cfg.show_traffic, DEFAULTS.show_traffic);
-  cfg.show_net = asBool(cfg.show_net, DEFAULTS.show_net);
   if (typeof cfg.default_view === 'string') cfg.default_view = cfg.default_view.trim().toLowerCase();
   if (typeof cfg.default_appearance === 'string') cfg.default_appearance = cfg.default_appearance.trim().toLowerCase();
   if (typeof cfg.accent === 'string') cfg.accent = cfg.accent.trim().toLowerCase();

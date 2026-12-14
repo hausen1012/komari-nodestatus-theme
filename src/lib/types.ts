@@ -49,8 +49,6 @@ export interface ThemeConfig {
   default_view: string;
   show_summary: boolean;
   show_search: boolean;
-  show_traffic: boolean;
-  show_net: boolean;
   card_columns: number;
   [key: string]: any;
 }
