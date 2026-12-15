@@ -14,8 +14,7 @@ async function main() {
   const dist = path.join(root, 'dist');
   const logo = path.join(dist, 'assets', 'logo.svg');
   if (!fs.existsSync(logo)) {
-    fs.mkdirSync(path.dirname(logo), { recursive: true });
-    fs.copyFileSync(path.join(root, 'src', 'assets', 'logo.svg'), logo);
+    throw new Error('dist/assets/logo.svg 缺失（请确认 public/assets/logo.svg 存在）');
   }
 
   const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
