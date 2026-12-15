@@ -1,0 +1,47 @@
+name: Release Theme
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Build theme
+        run: npm run build
+
+      - name: Package theme zip
+        run: |
+          zip -r nodestatus-theme.zip komari-theme.json preview.png dist/
+          unzip -l nodestatus-theme.zip
+          unzip -l nodestatus-theme.zip | grep -q "komari-theme.json"
+          unzip -l nodestatus-theme.zip | grep -q "dist/index.html"
+          sha256sum nodestatus-theme.zip > nodestatus-theme.zip.sha256
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            nodestatus-theme.zip
+            nodestatus-theme.zip.sha256
+          generate_release_notes: true

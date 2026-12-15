@@ -13,7 +13,7 @@ export const LS = {
 
 export const ACCENTS: readonly Accent[] = ['green', 'cyan', 'blue', 'violet', 'amber', 'rose'];
 
-export const VERSION = '1.0.6';
+export const VERSION = __APP_VERSION__;
 export const TICK_MS = 3000;
 export const POLL_MS = 6000;
 
