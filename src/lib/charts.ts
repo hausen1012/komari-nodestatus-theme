@@ -1,10 +1,12 @@
 import { clamp, hhmm, t } from './core';
 
+export type ChartPoint = [number, number | null];
+
 export interface ChartSeries {
   name: string;
   label: string;
   color: string;
-  points: [number, number][];
+  points: ChartPoint[];
 }
 
 export interface ChartOptions {
@@ -25,7 +27,7 @@ export function niceMax(v: number): number {
   return nf * exp;
 }
 
-function nearest(points: [number, number][], target: number): [number, number] | null {
+function nearest(points: ChartPoint[], target: number): ChartPoint | null {
   if (!points.length) return null;
   let lo = 0, hi = points.length - 1;
   while (hi - lo > 1) {
@@ -86,7 +88,7 @@ export function makeChart(
   let hoverT: number | null = null;
   let raf = 0;
 
-  let xMin = Infinity, xMax = -Infinity, dataMax = 0;
+  let xMin = Infinity, xMax = -Infinity, dataMax = 0, hasValidY = false;
   for (let i = 0; i < series.length; i++) {
     const pts = series[i].points;
     for (let j = 0; j < pts.length; j++) {
@@ -94,10 +96,13 @@ export function makeChart(
       const yval = pts[j][1];
       if (tval < xMin) xMin = tval;
       if (tval > xMax) xMax = tval;
-      if (yval > dataMax) dataMax = yval;
+      if (yval != null && isFinite(yval)) {
+        hasValidY = true;
+        if (yval > dataMax) dataMax = yval;
+      }
     }
   }
-  const hasData = xMin <= xMax;
+  const hasData = xMin <= xMax && hasValidY;
   const yMax = opts.max || (hasData ? niceMax(dataMax) : 1) || 1;
   const box = hasData ? { xMin, xMax, yMax } : null;
 
@@ -122,7 +127,8 @@ export function makeChart(
     panel3Color = get('--panel-3', '#000');
     fontMono = get('--font-mono', 'monospace');
     for (let i = 0; i < series.length; i++) {
-      const color = get(series[i].color, '#0f0');
+      const raw = series[i].color;
+      const color = raw.startsWith('--') ? get(raw, '#0f0') : raw || '#0f0';
       seriesStyles[i].color = color;
       seriesStyles[i].fillTop = withAlpha(color, 0.26);
       seriesStyles[i].fillBot = withAlpha(color, 0);
@@ -188,35 +194,58 @@ export function makeChart(
 
     series.forEach((s, si) => {
       const st = seriesStyles[si];
-      if (s.points.length) {
-        const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
-        grad.addColorStop(0, st.fillTop);
-        grad.addColorStop(1, st.fillBot);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        s.points.forEach((p, idx) => {
-          const px = X(p[0]), py = Y(p[1]);
-          if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        });
-        ctx.lineTo(X(s.points[s.points.length - 1][0]), pad.t + ih);
-        ctx.lineTo(X(s.points[0][0]), pad.t + ih);
-        ctx.closePath();
-        ctx.fill();
+      const pts = s.points;
+      const segments: [number, number][][] = [];
+      let cur: [number, number][] = [];
+      for (let i = 0; i < pts.length; i++) {
+        const yv = pts[i][1];
+        if (yv != null && isFinite(yv)) {
+          cur.push([pts[i][0], yv]);
+        } else if (cur.length) {
+          segments.push(cur);
+          cur = [];
+        }
       }
+      if (cur.length) segments.push(cur);
 
-      ctx.strokeStyle = st.color;
-      ctx.lineWidth = 1.6;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      s.points.forEach((p, idx) => {
-        const px = X(p[0]), py = Y(p[1]);
-        if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      });
-      ctx.stroke();
+      const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
+      grad.addColorStop(0, st.fillTop);
+      grad.addColorStop(1, st.fillBot);
+
+      for (let sg = 0; sg < segments.length; sg++) {
+        const seg = segments[sg];
+        if (seg.length >= 2) {
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          for (let idx = 0; idx < seg.length; idx++) {
+            const px = X(seg[idx][0]), py = Y(seg[idx][1]);
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.lineTo(X(seg[seg.length - 1][0]), pad.t + ih);
+          ctx.lineTo(X(seg[0][0]), pad.t + ih);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = st.color;
+          ctx.lineWidth = 1.6;
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          for (let idx = 0; idx < seg.length; idx++) {
+            const px = X(seg[idx][0]), py = Y(seg[idx][1]);
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        } else if (seg.length === 1) {
+          ctx.fillStyle = st.color;
+          ctx.beginPath();
+          ctx.arc(X(seg[0][0]), Y(seg[0][1]), 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
     });
 
-    if (hoverT != null && series[0] && series[0].points.length) {
+    if (hoverT != null && box) {
       const cx = X(hoverT);
       ctx.strokeStyle = line2Color;
       ctx.lineWidth = 1;
@@ -229,15 +258,20 @@ export function makeChart(
       series.forEach((s, si) => {
         const p = nearest(s.points, hoverT as number);
         if (!p) return;
-        ctx.fillStyle = seriesStyles[si].color;
-        ctx.beginPath();
-        ctx.arc(X(p[0]), Y(p[1]), 2.6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = panel3Color;
-        ctx.beginPath();
-        ctx.arc(X(p[0]), Y(p[1]), 1.1, 0, Math.PI * 2);
-        ctx.fill();
-        rows.push('<span>' + s.label + ' <b>' + (opts.tipFmt ? opts.tipFmt(p[1]) : p[1].toFixed(1)) + '</b></span>');
+        const yv = p[1];
+        if (yv != null && isFinite(yv)) {
+          ctx.fillStyle = seriesStyles[si].color;
+          ctx.beginPath();
+          ctx.arc(X(p[0]), Y(yv), 2.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = panel3Color;
+          ctx.beginPath();
+          ctx.arc(X(p[0]), Y(yv), 1.1, 0, Math.PI * 2);
+          ctx.fill();
+          rows.push('<span>' + s.label + ' <b>' + (opts.tipFmt ? opts.tipFmt(yv) : yv.toFixed(1)) + '</b></span>');
+        } else {
+          rows.push('<span>' + s.label + ' <b>' + t('pingLoss') + '</b></span>');
+        }
       });
 
       tip.innerHTML = '<div style="color:var(--text-3)">' + hhmm(hoverT) + '</div>' + rows.join('');

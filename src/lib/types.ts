@@ -66,6 +66,7 @@ export interface PingTask {
 export interface PingRecord {
   task_id: number;
   value: number;
+  time?: string;
   [key: string]: any;
 }
 

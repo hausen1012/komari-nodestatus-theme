@@ -1,5 +1,5 @@
 import { clamp } from './core';
-import type { NodeInfo, NodeStatus, PingTask } from './types';
+import type { NodeInfo, NodeStatus, PingRecord, PingTask } from './types';
 
 export function isMock(): boolean {
   return /(\?|&)mock(=1)?(&|$)/.test(location.search);
@@ -33,7 +33,11 @@ const MOCK_NODES: NodeInfo[] = SEED.map((s, i) => ({
   traffic_limit: 2048 * GB
 }));
 
-const MOCK_TASKS: PingTask[] = [{ id: 1, name: 'Tokyo → Cloudflare', weight: 0 }];
+const MOCK_TASKS: PingTask[] = [
+  { id: 1, name: 'Tokyo → Cloudflare', weight: 0 },
+  { id: 2, name: 'Shanghai Telecom', weight: 1 },
+  { id: 3, name: 'Frankfurt → AWS', weight: 2 }
+];
 
 export function createMockData(): MockBundle {
   const nodes = MOCK_NODES;
@@ -105,6 +109,25 @@ export function mockRecords(uuid: string): any[] {
       disk_total: node.disk_total,
       net_in: 4e6 + Math.sin(f * 34 + i) * 2.4e6 + Math.random() * 6e5,
       net_out: 1e6 + Math.cos(f * 28 + i) * 6e5 + Math.random() * 2e5
+    });
+  }
+  return recs;
+}
+
+export function mockPingRecords(uuid: string, hours = 6): PingRecord[] {
+  const idx = Number(String(uuid).replace('mock-', '')) || 0;
+  const now = Date.now();
+  const recs: PingRecord[] = [];
+  const totalPts = Math.min(360, Math.max(60, hours * 30));
+  const stepMs = (hours * 3600000) / totalPts;
+  const bases = [18 + idx * 9, 56 + idx * 14, 128 + idx * 11];
+  for (let k = totalPts; k >= 0; k--) {
+    const time = new Date(now - k * stepMs).toISOString();
+    MOCK_TASKS.forEach((task, ti) => {
+      const drop = (k + ti * 7 + idx * 3) % 47 === 0;
+      const wave = Math.sin((k / totalPts) * 14 + ti + idx) * (6 + ti * 4);
+      const val = drop ? -1 : Math.max(1, Math.round((bases[ti] + wave + Math.random() * 5) * 10) / 10);
+      recs.push({ task_id: task.id, time, value: val });
     });
   }
   return recs;

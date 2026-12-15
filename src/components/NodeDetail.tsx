@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   t, num, pct, clamp, level, osShort, fmtBytes, fmtSpeed,
   fmtUptime, splitBytes, compactBytes
 } from '../lib/core';
 import { flagUrl, regionLabel } from '../lib/icons';
 import { api } from '../lib/api';
-import { isMock } from '../lib/mock';
-import { niceMax, type ChartSeries } from '../lib/charts';
+import { isMock, mockPingRecords } from '../lib/mock';
+import { niceMax, type ChartPoint, type ChartSeries } from '../lib/charts';
 import type { HistoryRecord, NodeInfo, PingRecord, PingTask } from '../lib/types';
 import { useLiveNode, type LiveStore } from '../lib/live';
 import { useDialogFocus } from '../lib/useDialogFocus';
@@ -25,15 +25,99 @@ const Y_FMT_PCT = (v: number) => Math.round(v) + '%';
 const TIP_FMT_PCT = (v: number) => v.toFixed(1) + '%';
 const Y_FMT_NET = (v: number) => { const p = splitBytes(v); return p[0] + p[1].charAt(0); };
 const TIP_FMT_NET = (v: number) => fmtSpeed(v);
+const Y_FMT_PING = (v: number) => (v < 10 && v % 1 !== 0 ? v.toFixed(1) : Math.round(v)) + 'ms';
+const TIP_FMT_PING = (v: number) => (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ms';
+const PING_COLORS = ['--c-cpu', '--c-in', '--c-out', '--c-mem', '--info', '--crit'];
+const PING_HOURS = [1, 6, 12, 24] as const;
 const CPU_MEM_LEGEND = [{ label: 'CPU', color: '--c-cpu' }, { label: t('mem'), color: '--c-mem' }];
 const NET_LEGEND = [{ label: t('down'), color: '--c-in' }, { label: t('up'), color: '--c-out' }];
 
 interface PingRow {
   name: string;
+  seriesName: string;
   latest: number;
   avg: number;
   loss: number;
   color: string;
+  seriesColor: string;
+}
+
+function buildPingData(recs: PingRecord[], list: PingTask[], breakGaps: boolean): {
+  rows: PingRow[];
+  series: ChartSeries[];
+  legend: { name: string; label: string; color: string }[];
+} {
+  if (!recs.length) return { rows: [], series: [], legend: [] };
+  const byTask = new Map<number, PingRecord[]>();
+  recs.forEach((r) => {
+    if (!byTask.has(r.task_id)) byTask.set(r.task_id, []);
+    byTask.get(r.task_id)!.push(r);
+  });
+
+  const rows: PingRow[] = [];
+  const series: ChartSeries[] = [];
+  const legend: { name: string; label: string; color: string }[] = [];
+  let idx = 0;
+
+  byTask.forEach((items, id) => {
+    const task = list.find((x) => x.id === id);
+    const name = (task && task.name) || '#' + id;
+    const seriesName = 'ping-' + id;
+    const seriesColor = PING_COLORS[idx % PING_COLORS.length];
+    idx++;
+
+    const values = items.map((r) => num(r.value));
+    const good = values.filter((v) => v >= 0);
+    const loss = values.length ? ((values.length - good.length) / values.length) * 100 : 0;
+    const latest = good.length ? good[good.length - 1] : -1;
+    const avg = good.length ? good.reduce((a, b) => a + b, 0) / good.length : -1;
+    const color = latest < 0 ? 'var(--crit)' : latest > 150 ? 'var(--warn)' : 'var(--ok)';
+    rows.push({ name, seriesName, latest, avg, loss, color, seriesColor });
+
+    const timed = items
+      .map((r) => ({ ts: r.time ? Date.parse(r.time) : NaN, v: num(r.value) }))
+      .filter((p) => isFinite(p.ts))
+      .sort((a, b) => a.ts - b.ts);
+
+    let gapThreshold = 180000;
+    if (breakGaps && timed.length >= 3) {
+      const deltas: number[] = [];
+      for (let i = 1; i < timed.length; i++) {
+        const dt = timed[i].ts - timed[i - 1].ts;
+        if (dt > 0) deltas.push(dt);
+      }
+      if (deltas.length) {
+        deltas.sort((a, b) => a - b);
+        const median = deltas[deltas.length >> 1];
+        gapThreshold = Math.max(median * 3, 180000);
+      }
+    }
+
+    const rawPts: ChartPoint[] = [];
+    let prevTs: number | null = null;
+    for (let i = 0; i < timed.length; i++) {
+      const { ts, v } = timed[i];
+      if (breakGaps) {
+        if (prevTs != null && ts - prevTs > gapThreshold) {
+          rawPts.push([prevTs + Math.floor((ts - prevTs) / 2), null]);
+        }
+        rawPts.push([ts, v < 0 ? null : v]);
+        prevTs = ts;
+      } else if (v >= 0) {
+        rawPts.push([ts, v]);
+      }
+    }
+
+    const stride = Math.max(1, Math.ceil(rawPts.length / 500));
+    const points = stride > 1
+      ? rawPts.filter((pt, i) => i % stride === 0 || pt[1] === null)
+      : rawPts;
+
+    series.push({ name: seriesName, label: name, color: seriesColor, points });
+    legend.push({ name: seriesName, label: name, color: seriesColor });
+  });
+
+  return { rows, series, legend };
 }
 
 function ResCard({ name, label, value, sub, bar }: { name: string; label: string; value: ReactNode; sub?: string; bar?: number | null }) {
@@ -173,7 +257,21 @@ function getBillingInfo(node: NodeInfo) {
 
 export default function NodeDetail({ node, live, tasks, setTasks, getRecords, onClose }: Props) {
   const [records, setRecords] = useState<HistoryRecord[]>([]);
-  const [pingRows, setPingRows] = useState<PingRow[]>([]);
+  const [pingRecords, setPingRecords] = useState<PingRecord[]>([]);
+  const [pingTaskList, setPingTaskList] = useState<PingTask[]>(tasks);
+  const [hiddenPing, setHiddenPing] = useState<Set<string>>(() => new Set());
+  const [pingHours, setPingHours] = useState<number>(6);
+  const [pingBreakGaps, setPingBreakGaps] = useState<boolean>(false);
+  const [pingLoading, setPingLoading] = useState(false);
+
+  const togglePing = useCallback((name: string) => {
+    setHiddenPing((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }, []);
   const panelRef = useRef<HTMLDivElement>(null);
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
@@ -185,23 +283,45 @@ export default function NodeDetail({ node, live, tasks, setTasks, getRecords, on
     let cancelled = false;
     const uuid = node.uuid;
 
+    setPingRecords([]);
+    setHiddenPing(new Set());
+
     if (isMock()) {
       setRecords(getRecords(uuid));
       return () => { cancelled = true; };
     }
 
     const ctrl = new AbortController();
-    const signal = ctrl.signal;
-
-    api('api/records/load?uuid=' + encodeURIComponent(uuid) + '&load_type=all&hours=24', { signal })
+    api('api/records/load?uuid=' + encodeURIComponent(uuid) + '&load_type=all&hours=24', { signal: ctrl.signal })
       .then((json: any) => {
         if (!cancelled) setRecords((json && json.data && json.data.records) || []);
       })
       .catch(() => undefined);
 
+    return () => {
+      cancelled = true;
+      ctrl.abort();
+    };
+  }, [node.uuid, getRecords]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const uuid = node.uuid;
+
+    if (isMock()) {
+      setPingRecords(mockPingRecords(uuid, pingHours));
+      setPingTaskList(tasksRef.current);
+      setPingLoading(false);
+      return () => { cancelled = true; };
+    }
+
+    const ctrl = new AbortController();
+    const signal = ctrl.signal;
     const existingTasks = tasksRef.current;
+    setPingLoading(true);
+
     Promise.all([
-      api('api/records/ping?uuid=' + encodeURIComponent(uuid) + '&hours=6', { signal }).catch(() => null),
+      api('api/records/ping?uuid=' + encodeURIComponent(uuid) + '&hours=' + pingHours, { signal }).catch(() => null),
       existingTasks.length ? Promise.resolve({ data: existingTasks }) : api('api/task/ping', { signal }).catch(() => null)
     ]).then(([ping, taskPayload]) => {
       if (cancelled) return;
@@ -211,31 +331,22 @@ export default function NodeDetail({ node, live, tasks, setTasks, getRecords, on
         if (!existingTasks.length) setTasks(list);
       }
       const recs: PingRecord[] = (ping && ping.data && ping.data.records) || [];
-      if (!recs.length) return;
-      const byTask = new Map<number, PingRecord[]>();
-      recs.forEach((r) => {
-        if (!byTask.has(r.task_id)) byTask.set(r.task_id, []);
-        byTask.get(r.task_id)!.push(r);
-      });
-      const rows: PingRow[] = [];
-      byTask.forEach((items, id) => {
-        const task = list.find((x) => x.id === id);
-        const values = items.map((r) => num(r.value));
-        const good = values.filter((v) => v >= 0);
-        const loss = values.length ? ((values.length - good.length) / values.length) * 100 : 0;
-        const latest = good.length ? good[good.length - 1] : -1;
-        const avg = good.length ? good.reduce((a, b) => a + b, 0) / good.length : -1;
-        const color = latest < 0 ? 'var(--crit)' : latest > 150 ? 'var(--warn)' : 'var(--ok)';
-        rows.push({ name: (task && task.name) || '#' + id, latest, avg, loss, color });
-      });
-      setPingRows(rows);
-    }).catch(() => undefined);
+      setPingRecords(recs);
+      setPingTaskList(list);
+    }).catch(() => undefined).finally(() => {
+      if (!cancelled) setPingLoading(false);
+    });
 
     return () => {
       cancelled = true;
       ctrl.abort();
     };
-  }, [node.uuid, getRecords, setTasks]);
+  }, [node.uuid, pingHours, setTasks]);
+
+  const { rows: pingRows, series: pingSeries, legend: pingLegend } = useMemo(
+    () => buildPingData(pingRecords, pingTaskList, pingBreakGaps),
+    [pingRecords, pingTaskList, pingBreakGaps]
+  );
 
   const { cpuSeries, netSeries, maxNet } = useMemo(() => {
     const stride = Math.max(1, Math.ceil(records.length / 500));
@@ -394,16 +505,68 @@ export default function NodeDetail({ node, live, tasks, setTasks, getRecords, on
 
           {pingRows.length > 0 ? (
             <section data-ping>
-              <h3 className="ss-d-section-t">{t('secPing')}</h3>
-              <div className="ss-d-ping">
-                {pingRows.map((row) => (
-                  <div className="ss-ping-row" key={row.name}>
-                    <span className="ss-ping-name" title={row.name}>{row.name}</span>
-                    <b style={{ color: row.color }}>{row.latest >= 0 ? row.latest + ' ' + t('msUnit') : '\u2014'}</b>
-                    <span className="muted">{t('pingAvg')} {row.avg >= 0 ? row.avg.toFixed(0) : '\u2014'}</span>
-                    <span className="muted">{t('pingLoss')} {row.loss.toFixed(row.loss > 0 ? 1 : 0)}%</span>
-                  </div>
-                ))}
+              <div className="ss-d-section-head">
+                <h3 className="ss-d-section-t">{t('secPing')}</h3>
+                <div className="ss-ping-ranges" role="group" aria-label={t('secPing')}>
+                  {PING_HOURS.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      className={'ss-ping-range' + (pingHours === h ? ' is-on' : '')}
+                      aria-pressed={pingHours === h}
+                      onClick={() => setPingHours(h)}
+                    >
+                      {h}h
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className={'ss-d-ping-wrap' + (pingLoading ? ' is-loading' : '')}>
+                {pingSeries.some((s) => s.points.some((p) => p[1] !== null)) ? (
+                  <Chart
+                    chartKey="ping"
+                    title={t('chartPing')}
+                    actions={
+                      <button
+                        type="button"
+                        className={'ss-chart-mode' + (pingBreakGaps ? ' is-on' : '')}
+                        aria-pressed={pingBreakGaps}
+                        title={t('pingGapHint')}
+                        onClick={() => setPingBreakGaps((v) => !v)}
+                      >
+                        {pingBreakGaps ? t('pingGapBreak') : t('pingGapConnect')}
+                      </button>
+                    }
+                    legend={pingLegend}
+                    series={pingSeries}
+                    hidden={hiddenPing}
+                    onToggle={togglePing}
+                    yFmt={Y_FMT_PING}
+                    tipFmt={TIP_FMT_PING}
+                  />
+                ) : null}
+                <div className="ss-d-ping">
+                  {pingRows.map((row) => {
+                    const isOff = hiddenPing.has(row.seriesName);
+                    return (
+                      <button
+                        type="button"
+                        className={'ss-ping-row is-toggle' + (isOff ? ' is-off' : '')}
+                        key={row.seriesName}
+                        aria-pressed={!isOff}
+                        onClick={() => togglePing(row.seriesName)}
+                      >
+                        <span className="ss-ping-name" title={row.name}>
+                          <i className="ss-ping-dot" style={{ background: 'var(' + row.seriesColor + ')' }} />
+                          <span>{row.name}</span>
+                        </span>
+                        <b style={{ color: row.color }}>{row.latest >= 0 ? row.latest + ' ' + t('msUnit') : '\u2014'}</b>
+                        <span className="muted">{t('pingAvg')} {row.avg >= 0 ? row.avg.toFixed(0) : '\u2014'}</span>
+                        <span className="muted">{t('pingLoss')} {row.loss.toFixed(row.loss > 0 ? 1 : 0)}%</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </section>
           ) : null}
