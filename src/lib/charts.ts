@@ -101,22 +101,37 @@ export function makeChart(
   const yMax = opts.max || (hasData ? niceMax(dataMax) : 1) || 1;
   const box = hasData ? { xMin, xMax, yMax } : null;
 
-  const lineColor = cssVar('--line') || '#222';
-  const line2Color = cssVar('--line-2') || '#444';
-  const textColor = cssVar('--text-3') || '#888';
-  const panel3Color = cssVar('--panel-3') || '#000';
-  const fontMono = cssVar('--font-mono') || 'monospace';
-  const seriesStyles = series.map((s) => {
-    const color = cssVar(s.color) || '#0f0';
-    return {
-      color,
-      fillTop: withAlpha(color, 0.26),
-      fillBot: withAlpha(color, 0)
-    };
-  });
+  const seriesStyles = series.map(() => ({ color: '#0f0', fillTop: 'rgba(0,0,0,0)', fillBot: 'rgba(0,0,0,0)' }));
+  let paletteSig = '';
+  let lineColor = '#222';
+  let line2Color = '#444';
+  let textColor = '#888';
+  let panel3Color = '#000';
+  let fontMono = 'monospace';
+
+  function syncPalette(): void {
+    const root = document.documentElement;
+    const sig = (root.dataset.theme || '') + '|' + (root.dataset.accent || '');
+    if (sig === paletteSig) return;
+    paletteSig = sig;
+    const cs = getComputedStyle(root);
+    const get = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
+    lineColor = get('--line', '#222');
+    line2Color = get('--line-2', '#444');
+    textColor = get('--text-3', '#888');
+    panel3Color = get('--panel-3', '#000');
+    fontMono = get('--font-mono', 'monospace');
+    for (let i = 0; i < series.length; i++) {
+      const color = get(series[i].color, '#0f0');
+      seriesStyles[i].color = color;
+      seriesStyles[i].fillTop = withAlpha(color, 0.26);
+      seriesStyles[i].fillBot = withAlpha(color, 0);
+    }
+  }
 
   function draw(): void {
     raf = 0;
+    syncPalette();
     const w = plot.clientWidth;
     const h = plot.clientHeight || 156;
     const dpr = window.devicePixelRatio || 1;
@@ -269,11 +284,21 @@ export function makeChart(
     window.addEventListener('resize', schedule);
   }
 
+  let mo: MutationObserver | null = null;
+  if (typeof MutationObserver === 'function') {
+    mo = new MutationObserver(schedule);
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-accent']
+    });
+  }
+
   schedule();
 
   return function teardown(): void {
     if (ro) ro.disconnect();
     else window.removeEventListener('resize', schedule);
+    if (mo) mo.disconnect();
     canvas.removeEventListener('mousemove', onMove);
     canvas.removeEventListener('mouseleave', onLeave);
     canvas.removeEventListener('touchstart', onTouch);

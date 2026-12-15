@@ -1,12 +1,12 @@
 import { memo, useMemo } from 'react';
 import { t, num, splitBytes } from '../lib/core';
 import { flagUrl, regionLabel } from '../lib/icons';
-import type { NodeInfo, NodeStatus } from '../lib/types';
+import { useLiveAll, type LiveStore } from '../lib/live';
+import type { NodeInfo } from '../lib/types';
 
 interface Props {
   nodes: NodeInfo[];
-  statuses: Record<string, NodeStatus>;
-  online: Set<string>;
+  live: LiveStore;
 }
 
 const ICO_ONLINE = (
@@ -38,7 +38,8 @@ const ICO_NET = (
   </svg>
 );
 
-const Summary = memo(function Summary({ nodes, statuses, online }: Props) {
+const Summary = memo(function Summary({ nodes, live }: Props) {
+  const { statuses, online } = useLiveAll(live);
   const stats = useMemo(() => {
     let onlineCount = 0;
     let down = 0, up = 0, tDown = 0, tUp = 0;
@@ -96,7 +97,7 @@ const Summary = memo(function Summary({ nodes, statuses, online }: Props) {
   } = stats;
 
   return (
-    <section className="ss-summary" id="ss-summary" aria-label="总览">
+    <section className="ss-summary" id="ss-summary" aria-label={t('summaryLabel')}>
       <div className="ss-stat" data-tone={onlineTone}>
         <div className="ss-stat-head">
           <span className="ss-stat-k">{ICO_ONLINE}<span>{t('statOnline')}</span></span>

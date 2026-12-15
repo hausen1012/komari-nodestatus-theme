@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { t } from './lib/core';
 import { groupNodes, searchTextOf } from './lib/nodes';
 import { useThemeData } from './lib/useThemeData';
+import type { NodeInfo } from './lib/types';
 import Header from './components/Header';
 import Summary from './components/Summary';
 import NodeList, { Chips } from './components/NodeList';
@@ -36,25 +37,41 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && d.modalUuid) { d.closeNode(); return; }
-      if (ev.key === '/' && showSearch && !d.modalUuid && !loginOpen && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
-        ev.preventDefault();
-        searchRef.current?.focus();
+      if (ev.key === '/' && showSearch && !d.modalUuid && !loginOpen) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !(document.activeElement as HTMLElement | null)?.isContentEditable) {
+          ev.preventDefault();
+          searchRef.current?.focus();
+        }
       }
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [d.modalUuid, d.closeNode, loginOpen, showSearch]);
+  }, [d.modalUuid, loginOpen, showSearch]);
 
   const groups = useMemo(() => groupNodes(d.nodes), [d.nodes]);
-  const visibleCount = useMemo(() => {
+
+  const filtered = useMemo(() => {
     const q = activeQuery.trim().toLowerCase();
-    return d.nodes.filter((n) => {
-      const okQ = !q || searchTextOf(n).includes(q);
-      const okG = !activeGroup || (n.group || '') === activeGroup;
-      return okQ && okG;
-    }).length;
-  }, [d.nodes, activeQuery, activeGroup]);
+    const flat: NodeInfo[] = [];
+    const grouped: { g: string; total: number; visible: NodeInfo[] }[] = [];
+    let count = 0;
+    for (const [g, list] of groups) {
+      if (activeGroup && g !== activeGroup) continue;
+      let visible: NodeInfo[] | null = null;
+      for (const n of list) {
+        if (q && !searchTextOf(n).includes(q)) continue;
+        flat.push(n);
+        count++;
+        if (!visible) visible = [];
+        visible.push(n);
+      }
+      if (visible) grouped.push({ g, total: list.length, visible });
+    }
+    return { flat, grouped, count };
+  }, [groups, activeQuery, activeGroup]);
+
+  const visibleCount = filtered.count;
 
   const openLogin = useCallback(() => setLoginOpen(true), []);
   const closeLogin = useCallback(() => setLoginOpen(false), []);
@@ -80,7 +97,7 @@ export default function App() {
       />
 
       <main className="km-main ss-main km-page km-page-instance">
-        {showSummary ? <Summary nodes={d.nodes} statuses={d.statuses} online={d.online} /> : null}
+        {showSummary ? <Summary nodes={d.nodes} live={d.live} /> : null}
 
         {showSearch ? (
           <div className="ss-bar-row">
@@ -90,6 +107,7 @@ export default function App() {
                 id="ss-search"
                 ref={searchRef}
                 type="search"
+                aria-label={t('search')}
                 value={d.query}
                 onChange={(ev) => d.setQuery(ev.target.value)}
                 autoComplete="off"
@@ -125,13 +143,9 @@ export default function App() {
             </div>
           ) : (
             <NodeList
-              nodes={d.nodes}
-              groups={groups}
-              query={activeQuery}
-              group={activeGroup}
-              statuses={d.statuses}
-              online={d.online}
-              synced={d.synced}
+              flat={filtered.flat}
+              grouped={filtered.grouped}
+              live={d.live}
               view={d.view}
               onOpen={d.openNode}
             />
@@ -157,8 +171,7 @@ export default function App() {
         {d.activeNode ? (
           <NodeDetail
             node={d.activeNode}
-            status={d.statuses[d.activeNode.uuid]}
-            online={d.online.has(d.activeNode.uuid)}
+            live={d.live}
             tasks={d.tasks}
             setTasks={d.setTasks}
             getRecords={d.getRecords}
@@ -192,7 +205,7 @@ export default function App() {
         onReset={d.resetAppearance}
       />
 
-      <div className={'ss-toast' + (d.toast ? ' is-on' : '')} id="ss-toast" hidden={!d.toast}>{d.toast ? t(d.toast) : ''}</div>
+      <div className={'ss-toast' + (d.toast ? ' is-on' : '')} id="ss-toast" role="status" aria-live="polite" hidden={!d.toast}>{d.toast ? t(d.toast) : ''}</div>
     </div>
   );
 }

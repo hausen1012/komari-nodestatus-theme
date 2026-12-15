@@ -7,18 +7,26 @@ import { flagUrl, regionLabel } from '../lib/icons';
 import { api } from '../lib/api';
 import { isMock } from '../lib/mock';
 import { niceMax, type ChartSeries } from '../lib/charts';
-import type { HistoryRecord, NodeInfo, NodeStatus, PingRecord, PingTask } from '../lib/types';
+import type { HistoryRecord, NodeInfo, PingRecord, PingTask } from '../lib/types';
+import { useLiveNode, type LiveStore } from '../lib/live';
+import { useDialogFocus } from '../lib/useDialogFocus';
 import Chart from './Chart';
 
 interface Props {
   node: NodeInfo;
-  status?: NodeStatus;
-  online: boolean;
+  live: LiveStore;
   tasks: PingTask[];
   setTasks: (tasks: PingTask[]) => void;
   getRecords: (uuid: string) => any[];
   onClose: () => void;
 }
+
+const Y_FMT_PCT = (v: number) => Math.round(v) + '%';
+const TIP_FMT_PCT = (v: number) => v.toFixed(1) + '%';
+const Y_FMT_NET = (v: number) => { const p = splitBytes(v); return p[0] + p[1].charAt(0); };
+const TIP_FMT_NET = (v: number) => fmtSpeed(v);
+const CPU_MEM_LEGEND = [{ label: 'CPU', color: '--c-cpu' }, { label: t('mem'), color: '--c-mem' }];
+const NET_LEGEND = [{ label: t('down'), color: '--c-in' }, { label: t('up'), color: '--c-out' }];
 
 interface PingRow {
   name: string;
@@ -163,18 +171,15 @@ function getBillingInfo(node: NodeInfo) {
   };
 }
 
-export default function NodeDetail({ node, status, online, tasks, setTasks, getRecords, onClose }: Props) {
+export default function NodeDetail({ node, live, tasks, setTasks, getRecords, onClose }: Props) {
   const [records, setRecords] = useState<HistoryRecord[]>([]);
   const [pingRows, setPingRows] = useState<PingRow[]>([]);
   const panelRef = useRef<HTMLDivElement>(null);
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
+  const { status: st, online } = useLiveNode(live, node.uuid);
 
-  useEffect(() => {
-    document.body.classList.add('ss-lock');
-    panelRef.current?.focus();
-    return () => document.body.classList.remove('ss-lock');
-  }, []);
+  useDialogFocus(panelRef, onClose);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,7 +190,10 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
       return () => { cancelled = true; };
     }
 
-    api('api/records/load?uuid=' + encodeURIComponent(uuid) + '&load_type=all&hours=24')
+    const ctrl = new AbortController();
+    const signal = ctrl.signal;
+
+    api('api/records/load?uuid=' + encodeURIComponent(uuid) + '&load_type=all&hours=24', { signal })
       .then((json: any) => {
         if (!cancelled) setRecords((json && json.data && json.data.records) || []);
       })
@@ -193,8 +201,8 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
 
     const existingTasks = tasksRef.current;
     Promise.all([
-      api('api/records/ping?uuid=' + encodeURIComponent(uuid) + '&hours=6').catch(() => null),
-      existingTasks.length ? Promise.resolve({ data: existingTasks }) : api('api/task/ping').catch(() => null)
+      api('api/records/ping?uuid=' + encodeURIComponent(uuid) + '&hours=6', { signal }).catch(() => null),
+      existingTasks.length ? Promise.resolve({ data: existingTasks }) : api('api/task/ping', { signal }).catch(() => null)
     ]).then(([ping, taskPayload]) => {
       if (cancelled) return;
       let list = existingTasks;
@@ -223,7 +231,10 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
       setPingRows(rows);
     }).catch(() => undefined);
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      ctrl.abort();
+    };
   }, [node.uuid, getRecords, setTasks]);
 
   const { cpuSeries, netSeries, maxNet } = useMemo(() => {
@@ -253,7 +264,6 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
     return { cpuSeries: c, netSeries: n, maxNet: niceMax(nmax) };
   }, [records, node.mem_total]);
 
-  const st = status;
   const cpu = num(st && st.cpu && st.cpu.usage);
   const ramU = num(st && st.ram && st.ram.used), ramT = num(st && st.ram && st.ram.total);
   const swU = num(st && st.swap && st.swap.used), swT = num(st && st.swap && st.swap.total);
@@ -364,20 +374,20 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
               <Chart
                 chartKey="cpumem"
                 title={t('chartCpuMem')}
-                legend={[{ label: 'CPU', color: '--c-cpu' }, { label: t('mem'), color: '--c-mem' }]}
+                legend={CPU_MEM_LEGEND}
                 series={cpuSeries}
                 max={100}
-                yFmt={(v) => Math.round(v) + '%'}
-                tipFmt={(v) => v.toFixed(1) + '%'}
+                yFmt={Y_FMT_PCT}
+                tipFmt={TIP_FMT_PCT}
               />
               <Chart
                 chartKey="net"
                 title={t('chartNet')}
-                legend={[{ label: t('down'), color: '--c-in' }, { label: t('up'), color: '--c-out' }]}
+                legend={NET_LEGEND}
                 series={netSeries}
                 max={maxNet}
-                yFmt={(v) => { const p = splitBytes(v); return p[0] + p[1].charAt(0); }}
-                tipFmt={(v) => fmtSpeed(v)}
+                yFmt={Y_FMT_NET}
+                tipFmt={TIP_FMT_NET}
               />
             </div>
           </section>

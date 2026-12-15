@@ -4,10 +4,10 @@ import type { IngestPayload, NodeStatus, Session } from './types';
 let API = '/';
 export function getApiBase(): string { return API; }
 
-export function resolveBase(): Promise<void> {
+export function resolveBase(): Promise<any | null> {
   let cached: string | null = null;
   try { cached = sessionStorage.getItem('ss_api_base'); } catch { /* ignore */ }
-  if (cached) { API = cached; return Promise.resolve(); }
+  if (cached) { API = cached; return Promise.resolve(null); }
 
   const cands: string[] = [];
   let path = location.pathname;
@@ -22,6 +22,7 @@ export function resolveBase(): Promise<void> {
   }
 
   let idx = 0;
+  let versionPayload: any = null;
   function next(): Promise<void> {
     if (idx >= cands.length) { API = '/'; return Promise.resolve(); }
     const base = cands[idx++];
@@ -39,6 +40,7 @@ export function resolveBase(): Promise<void> {
       const ok = json && (json.version || json.status === 'success' || (json.data && json.data.version));
       if (!ok) throw new Error('bad payload');
       API = base;
+      versionPayload = json;
     }).catch(() => {
       if (timer) clearTimeout(timer);
       return next();
@@ -46,6 +48,7 @@ export function resolveBase(): Promise<void> {
   }
   return next().then(() => {
     try { sessionStorage.setItem('ss_api_base', API); } catch { /* ignore */ }
+    return versionPayload;
   });
 }
 

@@ -1,22 +1,46 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { t } from '../lib/core';
 
 const BackToTop = memo(function BackToTop() {
   const [visible, setVisible] = useState(false);
+  const visibleRef = useRef(false);
+  const scrollToTop = () => {
+    const reduce = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  };
 
   useEffect(() => {
-    const check = () => {
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      const y = window.scrollY;
+      if (y <= 40) {
+        if (visibleRef.current) {
+          visibleRef.current = false;
+          setVisible(false);
+        }
+        return;
+      }
+      if (visibleRef.current) return;
       const doc = document.documentElement;
-      const hasScroll = doc.scrollHeight > window.innerHeight + 20;
-      setVisible(hasScroll && window.scrollY > 40);
+      if (doc.scrollHeight > window.innerHeight + 20) {
+        visibleRef.current = true;
+        setVisible(true);
+      }
+    };
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(update);
     };
 
-    check();
-    window.addEventListener('scroll', check, { passive: true });
-    window.addEventListener('resize', check, { passive: true });
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', check);
-      window.removeEventListener('resize', check);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
     };
   }, []);
 
@@ -28,7 +52,7 @@ const BackToTop = memo(function BackToTop() {
       className="ss-fab ss-back-top"
       title={t('backToTop')}
       aria-label={t('backToTop')}
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+      onClick={scrollToTop}
     >
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 19V5M5 12l7-7 7 7" />

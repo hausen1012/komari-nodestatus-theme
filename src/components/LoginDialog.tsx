@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { t } from '../lib/core';
+import { useDialogFocus } from '../lib/useDialogFocus';
 
 interface Props {
   onClose: () => void;
@@ -13,18 +14,9 @@ export default function LoginDialog({ onClose, onLogin }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const userRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    document.body.classList.add('ss-lock');
-    const timer = setTimeout(() => userRef.current?.focus(), 30);
-    const onKey = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      clearTimeout(timer);
-      document.body.classList.remove('ss-lock');
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
+  useDialogFocus(panelRef, onClose, userRef);
 
   const submit = async (ev: FormEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -35,12 +27,14 @@ export default function LoginDialog({ onClose, onLogin }: Props) {
     if (!res.ok) {
       setBusy(false);
       setError(res.message && !/^HTTP \d+$/.test(res.message) ? res.message : t('loginFailed'));
+      return;
     }
+    onClose();
   };
 
   return (
     <div className="ss-modal" id="ss-login-modal" onClick={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
-      <div className="ss-modal-panel ss-login-panel" role="dialog" aria-modal="true" aria-labelledby="ss-login-title">
+      <div ref={panelRef} tabIndex={-1} className="ss-modal-panel ss-login-panel" role="dialog" aria-modal="true" aria-labelledby="ss-login-title">
         <div className="ss-d-head">
           <div className="ss-d-title">
             <h2 id="ss-login-title">{t('loginTitle')}</h2>

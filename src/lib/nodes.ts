@@ -1,11 +1,13 @@
 import { num } from './core';
 import type { NodeInfo } from './types';
 
+const nameCollator = new Intl.Collator();
+
 export function groupNodes(nodes: NodeInfo[]): [string, NodeInfo[]][] {
   const sorted = nodes.slice().sort((a, b) => {
     const wa = num(a.weight), wb = num(b.weight);
     if (wa !== wb) return wa - wb;
-    return String(a.name || '').localeCompare(String(b.name || ''));
+    return nameCollator.compare(String(a.name || ''), String(b.name || ''));
   });
   const order: string[] = [];
   const map = new Map<string, NodeInfo[]>();

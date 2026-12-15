@@ -82,17 +82,23 @@ export function resolveConfig(publicData: any): ThemeConfig {
 
 export function applyConfigToDom(
   cfg: ThemeConfig,
-  _appearance: string,
   view: string,
   overrides?: { backgroundGrid?: boolean; mobileShowTraffic?: boolean; cardColumns?: CardDensity }
 ): void {
   const gridOn = overrides?.backgroundGrid !== undefined ? overrides.backgroundGrid : cfg.background_grid !== false;
   const mobileTrafficOn = overrides?.mobileShowTraffic !== undefined ? overrides.mobileShowTraffic : cfg.mobile_show_traffic !== false;
   const density = resolveCardDensity(overrides?.cardColumns !== undefined ? overrides.cardColumns : cfg.card_columns);
-  const cardMin = CARD_DENSITY_WIDTH[density];
-  document.documentElement.dataset.view = view === 'grid' ? 'grid' : 'list';
-  document.documentElement.dataset.grid = gridOn ? 'on' : 'off';
-  document.documentElement.dataset.mobileTraffic = mobileTrafficOn ? 'on' : 'off';
-  document.documentElement.dataset.cardDensity = density;
-  document.documentElement.style.setProperty('--card-min', cardMin + 'px');
+  const cardMin = CARD_DENSITY_WIDTH[density] + 'px';
+  const root = document.documentElement;
+  const ds = root.dataset;
+  const nextView = view === 'grid' ? 'grid' : 'list';
+  if (ds.view !== nextView) ds.view = nextView;
+  const nextGrid = gridOn ? 'on' : 'off';
+  if (ds.grid !== nextGrid) ds.grid = nextGrid;
+  const nextMobile = mobileTrafficOn ? 'on' : 'off';
+  if (ds.mobileTraffic !== nextMobile) ds.mobileTraffic = nextMobile;
+  if (ds.cardDensity !== density) ds.cardDensity = density;
+  if (root.style.getPropertyValue('--card-min') !== cardMin) {
+    root.style.setProperty('--card-min', cardMin);
+  }
 }

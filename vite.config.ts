@@ -6,11 +6,17 @@ const komariPort = Number(process.env.KOMARI_PORT) || 25774;
 export default defineConfig({
   base: './',
   plugins: [react()],
+  esbuild: {
+    legalComments: 'none'
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
     assetsDir: 'assets',
     assetsInlineLimit: 0,
+    modulePreload: {
+      polyfill: false
+    },
     rollupOptions: {
       output: {
         manualChunks: {

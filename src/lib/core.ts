@@ -66,6 +66,7 @@ export const I18N: Record<string, string> = {
   appearanceReset: '恢复默认', appearanceResetDone: '已恢复站点默认设置',
   accentGreen: '绿色', accentCyan: '青色', accentBlue: '蓝色',
   accentViolet: '紫色', accentAmber: '琥珀', accentRose: '玫瑰',
+  summaryLabel: '总览',
   backToTop: '回到顶部'
 };
 
@@ -129,12 +130,20 @@ const OS_HINTS: [string, string][] = [
   ['opensuse', 'openSUSE'], ['suse', 'SUSE'], ['windows', 'Windows'], ['darwin', 'macOS'],
   ['macos', 'macOS'], ['freebsd', 'FreeBSD'], ['openwrt', 'OpenWrt'], ['synology', 'DSM']
 ];
+const osShortCache = new Map<string, string>();
 export function osShort(os: any): string {
   const s = String(os || '').trim();
   if (!s) return '';
+  const hit = osShortCache.get(s);
+  if (hit !== undefined) return hit;
   const low = s.toLowerCase();
-  for (const [needle, label] of OS_HINTS) if (low.indexOf(needle) !== -1) return label;
-  return s.split(/[\s/]+/)[0].slice(0, 14);
+  let label = '';
+  for (const [needle, value] of OS_HINTS) {
+    if (low.indexOf(needle) !== -1) { label = value; break; }
+  }
+  if (!label) label = s.split(/[\s/]+/)[0].slice(0, 14);
+  osShortCache.set(s, label);
+  return label;
 }
 
 export function pad2(n: number): string { return n < 10 ? '0' + n : '' + n; }
@@ -147,10 +156,12 @@ export function hhmm(ts: number): string {
   return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
 
+export function isLightSystem(): boolean {
+  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+}
+
 export function effectiveTheme(value: string): 'light' | 'dark' {
-  if (value === 'system') {
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  }
+  if (value === 'system') return isLightSystem() ? 'light' : 'dark';
   return value === 'light' ? 'light' : 'dark';
 }
 
@@ -164,11 +175,18 @@ export function normalizeAccent(value: any, fallback: Accent = 'green'): Accent 
   return (ACCENTS as readonly string[]).indexOf(v) !== -1 ? (v as Accent) : fallback;
 }
 
+const THEME_COLOR = { light: '#f4f5f7', dark: '#0f1216' };
+
 export function applyAppearance(value: string): void {
-  document.documentElement.dataset.theme = effectiveTheme(value);
+  const root = document.documentElement;
+  const theme = effectiveTheme(value);
+  if (root.dataset.theme !== theme) root.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', effectiveTheme(value) === 'light' ? '#eef1f4' : '#07080a');
+  const color = theme === 'light' ? THEME_COLOR.light : THEME_COLOR.dark;
+  if (meta && meta.getAttribute('content') !== color) meta.setAttribute('content', color);
 }
 export function applyAccent(value: string): void {
-  document.documentElement.dataset.accent = normalizeAccent(value);
+  const root = document.documentElement;
+  const accent = normalizeAccent(value);
+  if (root.dataset.accent !== accent) root.dataset.accent = accent;
 }

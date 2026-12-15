@@ -8,9 +8,10 @@ import { DEFAULTS, applyConfigToDom, resolveCardDensity, resolveConfig } from '.
 import { createMockData, isMock, mockRecords, tickMockStatuses } from './mock';
 import { createRealtime } from './realtime';
 import type {
-  Accent, Appearance, CardDensity, IngestPayload, LiveKind, NodeInfo, NodeStatus,
+  Accent, Appearance, CardDensity, IngestPayload, LiveKind, NodeInfo,
   PingTask, Session, ThemeConfig, View
 } from './types';
+import { createLiveStore, type LiveStore } from './live';
 
 function storedValue(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -91,9 +92,6 @@ export function useThemeData() {
   const [hasCustomAppearance, setHasCustomAppearance] = useState<boolean>(() => hasStoredOverride());
   const [cfg, setCfg] = useState<ThemeConfig>(DEFAULTS);
   const [nodes, setNodes] = useState<NodeInfo[]>([]);
-  const [statuses, setStatuses] = useState<Record<string, NodeStatus>>({});
-  const [online, setOnline] = useState<Set<string>>(new Set());
-  const [synced, setSynced] = useState(false);
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState('');
   const [modalUuid, setModalUuid] = useState<string | null>(null);
@@ -106,13 +104,15 @@ export function useThemeData() {
   const [session, setSession] = useState<Session>({ username: '', logged_in: false });
 
   const nodesRef = useRef<NodeInfo[]>([]);
-  const statusesRef = useRef<Record<string, NodeStatus>>({});
-  const onlineRef = useRef<string[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const storeRef = useRef<LiveStore | null>(null);
+  if (!storeRef.current) storeRef.current = createLiveStore();
+  const live = storeRef.current;
 
   useEffect(() => { nodesRef.current = nodes; }, [nodes]);
-  useEffect(() => { statusesRef.current = statuses; }, [statuses]);
-  useEffect(() => { onlineRef.current = Array.from(online); }, [online]);
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -121,26 +121,16 @@ export function useThemeData() {
   }, []);
 
   const onIngest = useCallback((payload: IngestPayload) => {
-    if (payload.data) setStatuses((prev) => ({ ...prev, ...payload.data }));
-    if (payload.online) {
-      const nextList = payload.online;
-      setOnline((prev) => {
-        if (prev.size === nextList.length && nextList.every((id) => prev.has(id))) {
-          return prev;
-        }
-        return new Set(nextList);
-      });
-    }
-    setSynced(true);
-  }, []);
+    live.ingest(payload);
+  }, [live]);
 
   const onLive = useCallback((kind: LiveKind) => { setLiveKind(kind); }, []);
 
+  useEffect(() => { applyAppearance(appearance); }, [appearance]);
+  useEffect(() => { applyAccent(accent); }, [accent]);
   useEffect(() => {
-    applyAppearance(appearance);
-    applyAccent(accent);
-    applyConfigToDom(cfg, appearance, view, { backgroundGrid, mobileShowTraffic, cardColumns });
-  }, [appearance, accent, backgroundGrid, mobileShowTraffic, cardColumns, cfg, view]);
+    applyConfigToDom(cfg, view, { backgroundGrid, mobileShowTraffic, cardColumns });
+  }, [backgroundGrid, mobileShowTraffic, cardColumns, cfg, view]);
 
   useEffect(() => {
     const onHash = () => setModalUuid(parseHash());
@@ -169,28 +159,31 @@ export function useThemeData() {
         setHasCustomAppearance(hasStoredOverride());
         setNodes(bundle.nodes);
         setTasks(bundle.tasks);
-        setStatuses(bundle.statuses);
-        setOnline(new Set(bundle.online));
-        setSynced(true);
+        live.setAll(bundle.statuses, bundle.online, true);
         setLoading(false);
         setError(false);
         mockTimer = setInterval(() => {
-          if (!document.hidden) {
-            setStatuses((prev) => tickMockStatuses(nodesRef.current, prev, onlineRef.current));
-          }
+          if (document.hidden) return;
+          const snap = live.getAllSnapshot();
+          live.ingest({ data: tickMockStatuses(nodesRef.current, snap.statuses, snap.online) });
         }, 3000);
         return;
       }
 
       try {
-        await resolveBase();
+        const probeVer = await resolveBase();
         if (cancelled) return;
 
+        // 提前建立实时连接，与 REST 初始化并行，节点列表渲染时通常已有首帧数据
+        rt = createRealtime({ getBase: getApiBase, onIngest, onLive });
+        rt.start();
+
+        const verPromise = probeVer ? Promise.resolve(probeVer) : api('api/version').catch(() => null);
         const [me, pub, nodesJson, ver] = await Promise.all([
           fetchMe().catch(() => null),
           api('api/public?_t=' + Date.now()).catch(() => null),
           api('api/nodes'),
-          api('api/version').catch(() => null)
+          verPromise
         ]);
         if (cancelled) return;
 
@@ -218,9 +211,6 @@ export function useThemeData() {
         setLoading(false);
         setError(false);
 
-        rt = createRealtime({ getBase: getApiBase, onIngest, onLive });
-        rt.start();
-
         if (ver) {
           const v = (ver as any).data ? (ver as any).data.version : (ver as any).version;
           if (v) setVersion('v' + v);
@@ -236,7 +226,7 @@ export function useThemeData() {
       if (rt) rt.stop();
       if (mockTimer) clearInterval(mockTimer);
     };
-  }, [onIngest, onLive]);
+  }, [live, onIngest, onLive]);
 
   const toggleTheme = useCallback(() => {
     setAppearance((prev) => {
@@ -391,7 +381,7 @@ export function useThemeData() {
   return {
     VERSION, appearance, accent, backgroundGrid, hasCustomAppearance, view,
     showSummary, showSearch, mobileShowTraffic, cardColumns, cfg,
-    nodes, nodeMap, statuses, online, synced,
+    nodes, nodeMap, live,
     query, setQuery, group, setGroup,
     modalUuid, activeNode, openNode, closeNode,
     tasks, setTasks, loading, error, toast, version, liveKind,

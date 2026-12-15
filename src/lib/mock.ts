@@ -22,18 +22,22 @@ export interface MockBundle {
   online: string[];
 }
 
+const MOCK_NODES: NodeInfo[] = SEED.map((s, i) => ({
+  uuid: 'mock-' + i,
+  name: s[0], region: s[1], os: s[2], arch: 'x86_64', virtualization: 'kvm',
+  kernel_version: '6.1.0-' + (10 + i), cpu_name: 'AMD EPYC 7003 Series',
+  cpu_cores: s[3], cpu_physical_cores: s[3] / 2, mem_total: s[4], disk_total: s[5],
+  group: i < 3 ? 'Asia' : 'Global', tags: 'production;ssd', weight: i,
+  price: 5 + i, currency: 'USD', billing_cycle: 30,
+  expired_at: '2027-0' + ((i % 9) + 1) + '-15T00:00:00Z',
+  traffic_limit: 2048 * GB
+}));
+
+const MOCK_TASKS: PingTask[] = [{ id: 1, name: 'Tokyo → Cloudflare', weight: 0 }];
+
 export function createMockData(): MockBundle {
-  const nodes: NodeInfo[] = SEED.map((s, i) => ({
-    uuid: 'mock-' + i,
-    name: s[0], region: s[1], os: s[2], arch: 'x86_64', virtualization: 'kvm',
-    kernel_version: '6.1.0-' + (10 + i), cpu_name: 'AMD EPYC 7003 Series',
-    cpu_cores: s[3], cpu_physical_cores: s[3] / 2, mem_total: s[4], disk_total: s[5],
-    group: i < 3 ? 'Asia' : 'Global', tags: 'production;ssd', weight: i,
-    price: 5 + i, currency: 'USD', billing_cycle: 30,
-    expired_at: '2027-0' + ((i % 9) + 1) + '-15T00:00:00Z',
-    traffic_limit: 2048 * GB
-  }));
-  const tasks: PingTask[] = [{ id: 1, name: 'Tokyo → Cloudflare', weight: 0 }];
+  const nodes = MOCK_NODES;
+  const tasks = MOCK_TASKS;
   const online = nodes.filter((_, i) => i !== 4).map((n) => n.uuid);
   const statuses: Record<string, NodeStatus> = {};
   nodes.forEach((n, i) => { statuses[n.uuid] = makeStatus(n, i); });
@@ -60,11 +64,13 @@ function makeStatus(node: NodeInfo, i: number): NodeStatus {
   };
 }
 
-export function tickMockStatuses(nodes: NodeInfo[], statuses: Record<string, NodeStatus>, online: string[]): Record<string, NodeStatus> {
+export function tickMockStatuses(nodes: NodeInfo[], statuses: Readonly<Record<string, NodeStatus>>, online: readonly string[] | ReadonlySet<string>): Record<string, NodeStatus> {
   const next: Record<string, NodeStatus> = { ...statuses };
-  nodes.forEach((n, i) => {
+  const onlineSet = online instanceof Set ? online : new Set(online);
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
     const st = next[n.uuid];
-    if (!st || !online.includes(n.uuid)) return;
+    if (!st || !onlineSet.has(n.uuid)) continue;
     const usage = clamp((st.cpu?.usage || 0) + (Math.random() - 0.5) * 8, 1, 99);
     const down = clamp((st.network?.down || 0) + (Math.random() - 0.5) * 900000, 20000, 9e7);
     const up = clamp((st.network?.up || 0) + (Math.random() - 0.5) * 200000, 5000, 9e6);
@@ -79,13 +85,13 @@ export function tickMockStatuses(nodes: NodeInfo[], statuses: Record<string, Nod
       },
       updated_at: new Date().toISOString()
     };
-  });
+  }
   return next;
 }
 
 export function mockRecords(uuid: string): any[] {
   const i = Number(String(uuid).replace('mock-', '')) || 0;
-  const node = createMockData().nodes[i] || createMockData().nodes[0];
+  const node = MOCK_NODES[i] || MOCK_NODES[0];
   const now = Date.now();
   const recs: any[] = [];
   for (let k = 1440; k >= 0; k--) {

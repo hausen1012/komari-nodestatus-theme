@@ -1,17 +1,16 @@
-import { memo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import {
   t, num, clamp, pct, level, osShort, pad2,
   fmtBytes, compactBytes, splitBytes, fmtUptime, fmtUptimeShort
 } from '../lib/core';
-import type { NodeInfo, NodeStatus, View } from '../lib/types';
+import type { NodeInfo, View } from '../lib/types';
 import { flagUrl, regionLabel, osIconUrl } from '../lib/icons';
+import { useLiveNode, type LiveStore } from '../lib/live';
 
 interface Props {
   node: NodeInfo;
   index: number;
-  status?: NodeStatus;
-  online: boolean;
-  synced: boolean;
+  live: LiveStore;
   view: View;
   onOpen: (uuid: string) => void;
 }
@@ -19,18 +18,16 @@ interface Props {
 const ICO_IN = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v13" /><path d="m6 12 6 6 6-6" /></svg>;
 const ICO_OUT = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V6" /><path d="m6 12 6-6 6 6" /></svg>;
 
-const SEG_COUNT = 32;
-const SEG_INDICES = Array.from({ length: SEG_COUNT }, (_, i) => i);
-const SEG_STEP = 100 / SEG_COUNT;
-
 function fmtMetric(v: number): string {
   return isFinite(Number(v)) ? Number(v).toFixed(1) : '\u2014';
 }
 
+/** 单元素分段条：用 CSS mask 切出 32 段，避免每张卡片创建近百个 DOM 节点 */
 function SegmentedBar({ name, value }: { name: string; value: number }) {
   const valid = isFinite(value);
   const v = valid ? clamp(value, 0, 100) : 0;
   const lvl = level(v);
+  const scale = valid ? (v / 100).toFixed(4) : '0';
 
   return (
     <span
@@ -42,21 +39,7 @@ function SegmentedBar({ name, value }: { name: string; value: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      {SEG_INDICES.map((idx) => {
-        const segStart = idx * SEG_STEP;
-        const fill = valid ? clamp(((v - segStart) / SEG_STEP) * 100, 0, 100) : 0;
-        const isHead = fill > 0 && fill < 99.5;
-        const cls = fill >= 99.5
-          ? 'ss-seg is-on is-full'
-          : isHead
-            ? 'ss-seg is-on is-head'
-            : 'ss-seg';
-        return (
-          <span key={idx} className={cls}>
-            {fill > 0 ? <i style={{ width: fill.toFixed(1) + '%' }} /> : null}
-          </span>
-        );
-      })}
+      <i style={{ transform: 'scaleX(' + scale + ')' }} />
     </span>
   );
 }
@@ -95,7 +78,7 @@ function OsIcon({ os }: { os?: string }) {
   const url = osIconUrl(os);
   const label = osShort(os) || 'Linux';
   return url
-    ? <img className="ss-os-img" src={url} alt="" title={label} />
+    ? <img className="ss-os-img" src={url} alt="" title={label} loading="lazy" decoding="async" />
     : <span className="ss-os-ico ss-os-ico-generic" title={label}>◉</span>;
 }
 
@@ -105,9 +88,10 @@ function BarPct({ value, title }: { value: number; title?: string }) {
   const tone = v >= 90 ? 'crit' : v >= 80 ? 'warn' : 'ok';
   const full = valid ? v.toFixed(2) : '';
   const dotIdx = full.indexOf('.');
+  const scale = valid ? (v / 100).toFixed(4) : '0';
   return (
     <span className="ss-mini-bar" data-lvl={tone} title={title}>
-      <i style={{ width: v.toFixed(1) + '%' }} />
+      <i style={{ transform: 'scaleX(' + scale + ')' }} />
       <em>
         {valid ? (
           <>
@@ -124,13 +108,30 @@ function Pair({ down, up }: { down: string; up: string }) {
   return <span className="ss-pair"><b>{down}</b><i>|</i><b>{up}</b></span>;
 }
 
-const NodeCard = memo(function NodeCard({ node, index, status, online, synced, view, onOpen }: Props) {
-  const region = node.region || '';
-  const regionText = regionLabel(region);
-  const flagSrc = flagUrl(region);
-  const flagNode = flagSrc
-    ? <img className="ss-flag" src={flagSrc} alt={regionText} title={regionText} loading="lazy" decoding="async" />
-    : (regionText ? <span className="ss-flag-txt" title={regionText}>{regionText.slice(0, 3)}</span> : null);
+const NodeCard = memo(function NodeCard({ node, index, live, view, onOpen }: Props) {
+  const { status, online, synced } = useLiveNode(live, node.uuid);
+
+  const meta = useMemo(() => {
+    const region = node.region || '';
+    const regionText = regionLabel(region);
+    const flagSrc = flagUrl(region);
+    return {
+      regionText,
+      flagSrc,
+      osLabel: osShort(node.os) || 'Linux',
+      flagNode: flagSrc
+        ? <img className="ss-flag" src={flagSrc} alt={regionText} title={regionText} loading="lazy" decoding="async" />
+        : (regionText ? <span className="ss-flag-txt" title={regionText}>{regionText.slice(0, 3)}</span> : null)
+    };
+  }, [node.region, node.os]);
+
+  const click = useCallback(() => onOpen(node.uuid), [onOpen, node.uuid]);
+  const keydown = useCallback((ev: React.KeyboardEvent) => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      click();
+    }
+  }, [click]);
 
   const cpuV = status ? num(status.cpu && status.cpu.usage) : NaN;
   const ramUsed = status && status.ram && status.ram.used;
@@ -140,17 +141,11 @@ const NodeCard = memo(function NodeCard({ node, index, status, online, synced, v
   const diskTotal = (status && status.disk && status.disk.total) || node.disk_total;
   const diskV = status ? pct(diskUsed, diskTotal) : NaN;
 
-  const subParts: string[] = [];
-  if (osShort(node.os)) subParts.push(osShort(node.os));
-  if (node.cpu_cores) subParts.push(node.cpu_cores + 'C');
-  if (ramTotal) subParts.push(compactBytes(ramTotal));
-  if (node.virtualization) subParts.push(node.virtualization.toUpperCase());
-
   const isOnline = !!status && online;
   const stateText = !synced ? '\u2014' : online ? 'ONLINE' : 'OFFLINE';
 
   if (view === 'list') {
-    const hasData = !!status && online;
+    const hasData = isOnline;
     const na = '-';
     const net = status && status.network;
     const uptimeText = hasData && status ? fmtUptimeShort(status.uptime) : na;
@@ -159,28 +154,25 @@ const NodeCard = memo(function NodeCard({ node, index, status, online, synced, v
     const speedUp = hasData ? compactBytes(net && net.up) : na;
     const trafficDown = hasData ? compactBytes(net && net.totalDown) : na;
     const trafficUp = hasData ? compactBytes(net && net.totalUp) : na;
-    const osLabel = osShort(node.os) || 'Linux';
-    const click = () => onOpen(node.uuid);
-    const keydown = (ev: React.KeyboardEvent) => {
-      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); click(); }
-    };
 
     return (
       <article
         className={'km-node-card ss-node ss-tr' + (hasData ? ' is-online' : '') + (!online ? ' is-offline' : '')}
+        role="button"
         tabIndex={0}
+        aria-label={node.name || node.uuid}
         data-uuid={node.uuid}
         onClick={click}
         onKeyDown={keydown}
       >
         <span className="ss-td ss-td-state"><i className="ss-dot" aria-label={online ? 'online' : 'offline'} /></span>
         <span className="ss-td ss-td-name" title={node.name || node.uuid}>{node.name || node.uuid}</span>
-        <span className="ss-td ss-td-os"><OsIcon os={node.os} /><span>{osLabel}</span></span>
+        <span className="ss-td ss-td-os"><OsIcon os={node.os} /><span>{meta.osLabel}</span></span>
         <span className="ss-td ss-td-loc">
           {hasData ? (
             <>
-              {flagSrc ? <img className="ss-flag-img" src={flagSrc} alt="" title={regionText} loading="lazy" decoding="async" /> : null}
-              <b title={regionText || undefined}>{regionText || na}</b>
+              {meta.flagSrc ? <img className="ss-flag-img" src={meta.flagSrc} alt="" title={meta.regionText} loading="lazy" decoding="async" /> : null}
+              <b title={meta.regionText || undefined}>{meta.regionText || na}</b>
             </>
           ) : null}
         </span>
@@ -192,17 +184,23 @@ const NodeCard = memo(function NodeCard({ node, index, status, online, synced, v
         </span>
         <span className="ss-td ss-td-num"><Pair down={trafficDown} up={trafficUp} /></span>
         <span className="ss-td ss-td-bar">
-          <BarPct value={hasData && isFinite(cpuV) ? num(cpuV) : 0} />
+          <BarPct value={hasData && isFinite(cpuV) ? num(cpuV) : NaN} />
         </span>
         <span className="ss-td ss-td-bar">
-          <BarPct value={hasData ? num(memV) : 0} title={hasData ? fmtBytes(ramUsed) + ' / ' + fmtBytes(ramTotal) : undefined} />
+          <BarPct value={hasData ? num(memV) : NaN} title={hasData ? fmtBytes(ramUsed) + ' / ' + fmtBytes(ramTotal) : undefined} />
         </span>
         <span className="ss-td ss-td-bar">
-          <BarPct value={hasData ? num(diskV) : 0} title={hasData ? fmtBytes(diskUsed) + ' / ' + fmtBytes(diskTotal) : undefined} />
+          <BarPct value={hasData ? num(diskV) : NaN} title={hasData ? fmtBytes(diskUsed) + ' / ' + fmtBytes(diskTotal) : undefined} />
         </span>
       </article>
     );
   }
+
+  const subParts: string[] = [];
+  if (osShort(node.os)) subParts.push(osShort(node.os));
+  if (node.cpu_cores) subParts.push(node.cpu_cores + 'C');
+  if (ramTotal) subParts.push(compactBytes(ramTotal));
+  if (node.virtualization) subParts.push(node.virtualization.toUpperCase());
 
   const cpuSub = node.cpu_cores ? node.cpu_cores + 'C' : undefined;
   const memSub = isOnline && ramTotal ? compactBytes(ramUsed) + ' / ' + compactBytes(ramTotal) : undefined;
@@ -211,14 +209,16 @@ const NodeCard = memo(function NodeCard({ node, index, status, online, synced, v
   return (
     <article
       className={'km-node-card ss-node' + (isOnline ? ' is-online' : '') + (!online ? ' is-offline' : '')}
+      role="button"
       tabIndex={0}
+      aria-label={node.name || node.uuid}
       data-uuid={node.uuid}
-      onClick={() => onOpen(node.uuid)}
-      onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onOpen(node.uuid); } }}
+      onClick={click}
+      onKeyDown={keydown}
     >
       <header className="ss-node-head">
         <span className="ss-idx">{pad2(index)}</span>
-        {flagNode}
+        {meta.flagNode}
         <span className="ss-name-wrap">
           <span className="ss-name" title={node.name || node.uuid}>{node.name || node.uuid}</span>
           <span className="ss-sub">

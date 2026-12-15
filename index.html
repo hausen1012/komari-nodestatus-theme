@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light" data-accent="green" data-grid="off">
+<html lang="zh-CN" data-theme="light" data-accent="green" data-grid="off" data-view="list" data-mobile-traffic="on" data-card-density="standard">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,11 +9,22 @@
   <meta name="description" content="A simple server monitor tool." />
   <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
   <script>
-    (function(){try{var d=document.documentElement,ls=localStorage,a=(ls.getItem('appearance')||'').toLowerCase(),th=a==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(a==='dark'||a==='light'?a:'light');d.dataset.theme=th;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',th==='light'?'#eef1f4':'#07080a');var ac=(ls.getItem('ss_accent')||'').toLowerCase();if(/^(green|cyan|blue|violet|amber|rose)$/.test(ac))d.dataset.accent=ac;var g=(ls.getItem('ss_grid')||'').toLowerCase();if(g==='on'||g==='off')d.dataset.grid=g;var v=(ls.getItem('ss_view')||'').toLowerCase();if(v==='grid'||v==='list')d.dataset.view=v;var mt=(ls.getItem('ss_mobile_traffic')||'').toLowerCase();if(mt==='on'||mt==='off')d.dataset.mobileTraffic=mt;var cc=(ls.getItem('ss_card_columns')||'').toLowerCase();if(cc==='compact'||cc==='standard'||cc==='wide'){d.dataset.cardDensity=cc;d.style.setProperty('--card-min',(cc==='compact'?280:cc==='wide'?440:340)+'px');}}catch(e){}})();
+    (function(){try{var d=document.documentElement,ls=localStorage,a=(ls.getItem('appearance')||'').toLowerCase(),th=a==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(a==='dark'||a==='light'?a:'light');d.dataset.theme=th;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',th==='light'?'#f4f5f7':'#0f1216');var ac=(ls.getItem('ss_accent')||'').toLowerCase();if(/^(green|cyan|blue|violet|amber|rose)$/.test(ac))d.dataset.accent=ac;var g=(ls.getItem('ss_grid')||'').toLowerCase();if(g==='on'||g==='off')d.dataset.grid=g;var v=(ls.getItem('ss_view')||'').toLowerCase();if(v==='grid'||v==='list')d.dataset.view=v;var mt=(ls.getItem('ss_mobile_traffic')||'').toLowerCase();if(mt==='on'||mt==='off')d.dataset.mobileTraffic=mt;var cc=(ls.getItem('ss_card_columns')||'').toLowerCase();if(cc==='compact'||cc==='standard'||cc==='wide'){d.dataset.cardDensity=cc;d.style.setProperty('--card-min',(cc==='compact'?280:cc==='wide'?440:340)+'px');}}catch(e){}})();
   </script>
 </head>
 <body class="ss">
-  <div id="root"></div>
+  <div id="root">
+    <div class="ss-boot" aria-hidden="true">
+      <div class="ss-boot-bar"></div>
+      <div class="ss-boot-grid">
+        <div class="ss-boot-cell"></div>
+        <div class="ss-boot-cell"></div>
+        <div class="ss-boot-cell"></div>
+        <div class="ss-boot-cell"></div>
+      </div>
+    </div>
+  </div>
+  <noscript><div class="ss-noscript">需要启用 JavaScript 才能查看节点状态。</div></noscript>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { makeChart, type ChartSeries, type ChartOptions } from '../lib/charts';
 
 interface Props extends ChartOptions {
@@ -8,7 +8,7 @@ interface Props extends ChartOptions {
   series: ChartSeries[];
 }
 
-export default function Chart({ chartKey, title, legend, series, max, yFmt, tipFmt }: Props) {
+function Chart({ chartKey, title, legend, series, max, yFmt, tipFmt }: Props) {
   const plotRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -37,3 +37,5 @@ export default function Chart({ chartKey, title, legend, series, max, yFmt, tipF
     </div>
   );
 }
+
+export default memo(Chart);
