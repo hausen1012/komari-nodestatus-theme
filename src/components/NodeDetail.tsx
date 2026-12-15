@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   t, num, pct, clamp, level, osShort, fmtBytes, fmtSpeed,
   fmtUptime, splitBytes, compactBytes
@@ -166,9 +166,13 @@ function getBillingInfo(node: NodeInfo) {
 export default function NodeDetail({ node, status, online, tasks, setTasks, getRecords, onClose }: Props) {
   const [records, setRecords] = useState<HistoryRecord[]>([]);
   const [pingRows, setPingRows] = useState<PingRow[]>([]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
 
   useEffect(() => {
     document.body.classList.add('ss-lock');
+    panelRef.current?.focus();
     return () => document.body.classList.remove('ss-lock');
   }, []);
 
@@ -187,15 +191,16 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
       })
       .catch(() => undefined);
 
+    const existingTasks = tasksRef.current;
     Promise.all([
       api('api/records/ping?uuid=' + encodeURIComponent(uuid) + '&hours=6').catch(() => null),
-      tasks.length ? Promise.resolve({ data: tasks }) : api('api/task/ping').catch(() => null)
+      existingTasks.length ? Promise.resolve({ data: existingTasks }) : api('api/task/ping').catch(() => null)
     ]).then(([ping, taskPayload]) => {
       if (cancelled) return;
-      let list = tasks;
+      let list = existingTasks;
       if (taskPayload && taskPayload.data && Array.isArray(taskPayload.data)) {
         list = taskPayload.data;
-        setTasks(list);
+        if (!existingTasks.length) setTasks(list);
       }
       const recs: PingRecord[] = (ping && ping.data && ping.data.records) || [];
       if (!recs.length) return;
@@ -219,7 +224,7 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
     }).catch(() => undefined);
 
     return () => { cancelled = true; };
-  }, [node.uuid, getRecords, tasks, setTasks]);
+  }, [node.uuid, getRecords, setTasks]);
 
   const { cpuSeries, netSeries, maxNet } = useMemo(() => {
     const stride = Math.max(1, Math.ceil(records.length / 500));
@@ -279,7 +284,7 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
 
   return (
     <div className="ss-modal" id="ss-modal" onClick={(ev) => { if (ev.target === ev.currentTarget) onClose(); }}>
-      <div className="ss-modal-panel" role="dialog" aria-modal="true" aria-labelledby="ss-d-name" tabIndex={-1}>
+      <div ref={panelRef} className="ss-modal-panel" role="dialog" aria-modal="true" aria-labelledby="ss-d-name" tabIndex={-1}>
         <div className="ss-d-head">
           {flagSrc ? <img className="ss-flag ss-flag-lg" src={flagSrc} alt={regionText} title={regionText} /> : null}
           <div className="ss-d-title">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LS, VERSION, applyAppearance, applyAccent, clamp, effectiveTheme,
   normalizeAccent, normalizeAppearance, t
@@ -122,7 +122,15 @@ export function useThemeData() {
 
   const onIngest = useCallback((payload: IngestPayload) => {
     if (payload.data) setStatuses((prev) => ({ ...prev, ...payload.data }));
-    if (payload.online) setOnline(new Set(payload.online));
+    if (payload.online) {
+      const nextList = payload.online;
+      setOnline((prev) => {
+        if (prev.size === nextList.length && nextList.every((id) => prev.has(id))) {
+          return prev;
+        }
+        return new Set(nextList);
+      });
+    }
     setSynced(true);
   }, []);
 
@@ -167,7 +175,9 @@ export function useThemeData() {
         setLoading(false);
         setError(false);
         mockTimer = setInterval(() => {
-          setStatuses((prev) => tickMockStatuses(nodesRef.current, prev, onlineRef.current));
+          if (!document.hidden) {
+            setStatuses((prev) => tickMockStatuses(nodesRef.current, prev, onlineRef.current));
+          }
         }, 3000);
         return;
       }
@@ -176,12 +186,16 @@ export function useThemeData() {
         await resolveBase();
         if (cancelled) return;
 
-        const me = await fetchMe();
+        const [me, pub, nodesJson, ver] = await Promise.all([
+          fetchMe().catch(() => null),
+          api('api/public?_t=' + Date.now()).catch(() => null),
+          api('api/nodes'),
+          api('api/version').catch(() => null)
+        ]);
         if (cancelled) return;
+
         if (me) setSession(me);
 
-        const pub = await api('api/public?_t=' + Date.now()).catch(() => null);
-        if (cancelled) return;
         let publicData: any = (pub && (pub as any).data) || pub || {};
         if (pub && (pub as any).theme_settings && !publicData.theme_settings) {
           publicData = Object.assign({}, publicData, { theme_settings: (pub as any).theme_settings });
@@ -199,9 +213,7 @@ export function useThemeData() {
         setCardColumns(readStoredCardColumns() ?? nextCfg.card_columns);
         setHasCustomAppearance(hasStoredOverride());
 
-        const json = await api('api/nodes');
-        if (cancelled) return;
-        const list: NodeInfo[] = Array.isArray(json) ? json : ((json as any)?.data || []);
+        const list: NodeInfo[] = Array.isArray(nodesJson) ? nodesJson : ((nodesJson as any)?.data || []);
         setNodes(list.filter((n) => n && n.uuid));
         setLoading(false);
         setError(false);
@@ -209,8 +221,7 @@ export function useThemeData() {
         rt = createRealtime({ getBase: getApiBase, onIngest, onLive });
         rt.start();
 
-        const ver = await api('api/version').catch(() => null);
-        if (!cancelled && ver) {
+        if (ver) {
           const v = (ver as any).data ? (ver as any).data.version : (ver as any).version;
           if (v) setVersion('v' + v);
         }
@@ -374,7 +385,7 @@ export function useThemeData() {
     };
   }, [appearance]);
 
-  const nodeMap = new Map(nodes.map((n) => [n.uuid, n]));
+  const nodeMap = useMemo(() => new Map(nodes.map((n) => [n.uuid, n])), [nodes]);
   const activeNode = modalUuid ? nodeMap.get(modalUuid) || null : null;
 
   return {

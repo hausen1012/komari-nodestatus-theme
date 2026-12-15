@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { t } from '../lib/core';
 
-export default function BackToTop() {
+const BackToTop = memo(function BackToTop() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -35,4 +35,6 @@ export default function BackToTop() {
       </svg>
     </button>
   );
-}
+});
+
+export default BackToTop;

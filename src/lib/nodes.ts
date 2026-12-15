@@ -17,7 +17,13 @@ export function groupNodes(nodes: NodeInfo[]): [string, NodeInfo[]][] {
   return order.map((g) => [g, map.get(g)!]);
 }
 
+const searchTextCache = new WeakMap<NodeInfo, string>();
+
 export function searchTextOf(node: NodeInfo): string {
-  return [node.name, node.region, node.os, node.cpu_name, node.group, node.tags, node.public_remark]
+  let cached = searchTextCache.get(node);
+  if (cached !== undefined) return cached;
+  cached = [node.name, node.region, node.os, node.cpu_name, node.group, node.tags, node.public_remark]
     .filter(Boolean).join(' ').toLowerCase();
+  searchTextCache.set(node, cached);
+  return cached;
 }

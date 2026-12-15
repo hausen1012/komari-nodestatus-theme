@@ -1,8 +1,9 @@
+import { memo } from 'react';
 import {
   t, num, clamp, pct, level, osShort, pad2,
   fmtBytes, compactBytes, splitBytes, fmtUptime, fmtUptimeShort
 } from '../lib/core';
-import type { NodeInfo, NodeStatus, ThemeConfig, View } from '../lib/types';
+import type { NodeInfo, NodeStatus, View } from '../lib/types';
 import { flagUrl, regionLabel, osIconUrl } from '../lib/icons';
 
 interface Props {
@@ -11,7 +12,6 @@ interface Props {
   status?: NodeStatus;
   online: boolean;
   synced: boolean;
-  cfg: ThemeConfig;
   view: View;
   onOpen: (uuid: string) => void;
 }
@@ -20,6 +20,8 @@ const ICO_IN = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" strok
 const ICO_OUT = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V6" /><path d="m6 12 6-6 6 6" /></svg>;
 
 const SEG_COUNT = 32;
+const SEG_INDICES = Array.from({ length: SEG_COUNT }, (_, i) => i);
+const SEG_STEP = 100 / SEG_COUNT;
 
 function fmtMetric(v: number): string {
   return isFinite(Number(v)) ? Number(v).toFixed(1) : '\u2014';
@@ -29,7 +31,6 @@ function SegmentedBar({ name, value }: { name: string; value: number }) {
   const valid = isFinite(value);
   const v = valid ? clamp(value, 0, 100) : 0;
   const lvl = level(v);
-  const step = 100 / SEG_COUNT;
 
   return (
     <span
@@ -41,9 +42,9 @@ function SegmentedBar({ name, value }: { name: string; value: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      {Array.from({ length: SEG_COUNT }, (_, idx) => {
-        const segStart = idx * step;
-        const fill = valid ? clamp(((v - segStart) / step) * 100, 0, 100) : 0;
+      {SEG_INDICES.map((idx) => {
+        const segStart = idx * SEG_STEP;
+        const fill = valid ? clamp(((v - segStart) / SEG_STEP) * 100, 0, 100) : 0;
         const isHead = fill > 0 && fill < 99.5;
         const cls = fill >= 99.5
           ? 'ss-seg is-on is-full'
@@ -123,7 +124,7 @@ function Pair({ down, up }: { down: string; up: string }) {
   return <span className="ss-pair"><b>{down}</b><i>|</i><b>{up}</b></span>;
 }
 
-export default function NodeCard({ node, index, status, online, synced, cfg, view, onOpen }: Props) {
+const NodeCard = memo(function NodeCard({ node, index, status, online, synced, view, onOpen }: Props) {
   const region = node.region || '';
   const regionText = regionLabel(region);
   const flagSrc = flagUrl(region);
@@ -262,4 +263,6 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
       </footer>
     </article>
   );
-}
+});
+
+export default NodeCard;

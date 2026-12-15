@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from './lib/core';
 import { groupNodes, searchTextOf } from './lib/nodes';
 import { useThemeData } from './lib/useThemeData';
 import Header from './components/Header';
 import Summary from './components/Summary';
 import NodeList, { Chips } from './components/NodeList';
-import NodeDetail from './components/NodeDetail';
-import LoginDialog from './components/LoginDialog';
 import AppearanceFab from './components/AppearanceFab';
 import BackToTop from './components/BackToTop';
 import Footer from './components/Footer';
+
+const NodeDetail = lazy(() => import('./components/NodeDetail'));
+const LoginDialog = lazy(() => import('./components/LoginDialog'));
 
 const HEAD_ARROWS = (
   <svg className="ss-head-arrows" viewBox="0 0 14 12" width="11" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -55,6 +56,9 @@ export default function App() {
     }).length;
   }, [d.nodes, activeQuery, activeGroup]);
 
+  const openLogin = useCallback(() => setLoginOpen(true), []);
+  const closeLogin = useCallback(() => setLoginOpen(false), []);
+
   const showSummary = d.showSummary;
   const showSkeleton = d.loading && d.nodes.length === 0;
   const showError = d.error && d.nodes.length === 0;
@@ -71,7 +75,7 @@ export default function App() {
         session={d.session}
         onToggleView={d.toggleView}
         onToggleTheme={d.toggleTheme}
-        onLogin={() => setLoginOpen(true)}
+        onLogin={openLogin}
         onLogout={d.logout}
       />
 
@@ -128,7 +132,6 @@ export default function App() {
               statuses={d.statuses}
               online={d.online}
               synced={d.synced}
-              cfg={d.cfg}
               view={d.view}
               onOpen={d.openNode}
             />
@@ -150,19 +153,21 @@ export default function App() {
 
       <Footer version={d.version} themeVersion={d.VERSION} />
 
-      {d.activeNode ? (
-        <NodeDetail
-          node={d.activeNode}
-          status={d.statuses[d.activeNode.uuid]}
-          online={d.online.has(d.activeNode.uuid)}
-          tasks={d.tasks}
-          setTasks={d.setTasks}
-          getRecords={d.getRecords}
-          onClose={d.closeNode}
-        />
-      ) : null}
+      <Suspense fallback={null}>
+        {d.activeNode ? (
+          <NodeDetail
+            node={d.activeNode}
+            status={d.statuses[d.activeNode.uuid]}
+            online={d.online.has(d.activeNode.uuid)}
+            tasks={d.tasks}
+            setTasks={d.setTasks}
+            getRecords={d.getRecords}
+            onClose={d.closeNode}
+          />
+        ) : null}
 
-      {loginOpen ? <LoginDialog onClose={() => setLoginOpen(false)} onLogin={d.login} /> : null}
+        {loginOpen ? <LoginDialog onClose={closeLogin} onLogin={d.login} /> : null}
+      </Suspense>
 
       <BackToTop />
 

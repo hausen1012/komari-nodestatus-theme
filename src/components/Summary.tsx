@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { t, num, splitBytes } from '../lib/core';
 import { flagUrl, regionLabel } from '../lib/icons';
 import type { NodeInfo, NodeStatus } from '../lib/types';
@@ -37,46 +38,62 @@ const ICO_NET = (
   </svg>
 );
 
-export default function Summary({ nodes, statuses, online }: Props) {
-  let onlineCount = 0;
-  let down = 0, up = 0, tDown = 0, tUp = 0;
-  const regionMap = new Map<string, { count: number; flag: string }>();
+const Summary = memo(function Summary({ nodes, statuses, online }: Props) {
+  const stats = useMemo(() => {
+    let onlineCount = 0;
+    let down = 0, up = 0, tDown = 0, tUp = 0;
+    const regionMap = new Map<string, { count: number; flag: string }>();
 
-  nodes.forEach((n) => {
-    if (online.has(n.uuid)) {
-      onlineCount++;
-      const label = regionLabel(n.region);
-      if (label) {
-        const prev = regionMap.get(label);
-        if (prev) {
-          prev.count += 1;
-        } else {
-          regionMap.set(label, { count: 1, flag: flagUrl(n.region) });
+    nodes.forEach((n) => {
+      if (online.has(n.uuid)) {
+        onlineCount++;
+        const label = regionLabel(n.region);
+        if (label) {
+          const prev = regionMap.get(label);
+          if (prev) {
+            prev.count += 1;
+          } else {
+            regionMap.set(label, { count: 1, flag: flagUrl(n.region) });
+          }
         }
       }
-    }
-    const st = statuses[n.uuid];
-    if (!st) return;
-    down += num(st.network && st.network.down);
-    up += num(st.network && st.network.up);
-    tDown += num(st.network && st.network.totalDown);
-    tUp += num(st.network && st.network.totalUp);
-  });
+      const st = statuses[n.uuid];
+      if (!st) return;
+      down += num(st.network && st.network.down);
+      up += num(st.network && st.network.up);
+      tDown += num(st.network && st.network.totalDown);
+      tUp += num(st.network && st.network.totalUp);
+    });
 
-  const totalNodes = nodes.length;
-  const onlinePct = totalNodes > 0 ? Math.round((onlineCount / totalNodes) * 100) : 0;
-  const onlineTone = totalNodes === 0 ? 'muted' : onlineCount === totalNodes ? 'ok' : onlineCount > 0 ? 'warn' : 'crit';
+    const totalNodes = nodes.length;
+    const onlinePct = totalNodes > 0 ? Math.round((onlineCount / totalNodes) * 100) : 0;
+    const onlineTone = totalNodes === 0 ? 'muted' : onlineCount === totalNodes ? 'ok' : onlineCount > 0 ? 'warn' : 'crit';
 
-  const regionCount = regionMap.size;
-  const topRegions = Array.from(regionMap.entries())
-    .sort((a, b) => b[1].count - a[1].count)
-    .slice(0, 6);
-  const extraRegions = Math.max(0, regionCount - topRegions.length);
+    const regionCount = regionMap.size;
+    const topRegions = Array.from(regionMap.entries())
+      .sort((a, b) => b[1].count - a[1].count)
+      .slice(0, 6);
+    const extraRegions = Math.max(0, regionCount - topRegions.length);
 
-  const uP = splitBytes(up);
-  const dP = splitBytes(down);
-  const tuP = splitBytes(tUp);
-  const tdP = splitBytes(tDown);
+    return {
+      onlineCount,
+      totalNodes,
+      onlinePct,
+      onlineTone,
+      regionCount,
+      topRegions,
+      extraRegions,
+      uP: splitBytes(up),
+      dP: splitBytes(down),
+      tuP: splitBytes(tUp),
+      tdP: splitBytes(tDown)
+    };
+  }, [nodes, statuses, online]);
+
+  const {
+    onlineCount, totalNodes, onlinePct, onlineTone,
+    regionCount, topRegions, extraRegions, uP, dP, tuP, tdP
+  } = stats;
 
   return (
     <section className="ss-summary" id="ss-summary" aria-label="总览">
@@ -155,4 +172,6 @@ export default function Summary({ nodes, statuses, online }: Props) {
       </div>
     </section>
   );
-}
+});
+
+export default Summary;

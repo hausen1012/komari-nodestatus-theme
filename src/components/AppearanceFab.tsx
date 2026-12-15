@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { ACCENTS, t } from '../lib/core';
 import type { Accent, Appearance, CardDensity, View } from '../lib/types';
 
@@ -50,7 +50,7 @@ function SwitchRow({ label, checked, onToggle }: { label: string; checked: boole
   );
 }
 
-export default function AppearanceFab(props: Props) {
+const AppearanceFab = memo(function AppearanceFab(props: Props) {
   const {
     appearance, accent, backgroundGrid, view,
     showSummary, showSearch, mobileShowTraffic, cardColumns, hasCustom,
@@ -266,4 +266,6 @@ export default function AppearanceFab(props: Props) {
       </button>
     </div>
   );
-}
+});
+
+export default AppearanceFab;

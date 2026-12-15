@@ -60,17 +60,44 @@ export function createRealtime(handlers: RealtimeHandlers) {
     });
   }
 
+  function startGetTimer() {
+    if (getTimer) clearInterval(getTimer);
+    if (!document.hidden) {
+      getTimer = setInterval(sendGet, TICK_MS);
+    } else {
+      getTimer = null;
+    }
+  }
+
   function startPolling() {
     if (pollTimer) return;
     handlers.onLive('poll');
-    pollTimer = setInterval(pollOnce, POLL_MS);
-    pollOnce();
+    if (!document.hidden) {
+      pollTimer = setInterval(pollOnce, POLL_MS);
+      pollOnce();
+    }
   }
 
   function stopPolling() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = null;
     pollFails = 0;
+  }
+
+  function onVisibilityChange() {
+    if (stopped) return;
+    if (document.hidden) {
+      if (getTimer) { clearInterval(getTimer); getTimer = null; }
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      return;
+    }
+    if (ws && ws.readyState === 1) {
+      sendGet();
+      startGetTimer();
+    } else if (tries >= 1 && !pollTimer) {
+      pollOnce();
+      pollTimer = setInterval(pollOnce, POLL_MS);
+    }
   }
 
   function scheduleReconnect() {
@@ -96,8 +123,7 @@ export function createRealtime(handlers: RealtimeHandlers) {
       handlers.onLive('ws');
       stopPolling();
       sendGet();
-      if (getTimer) clearInterval(getTimer);
-      getTimer = setInterval(sendGet, TICK_MS);
+      startGetTimer();
     };
     ws.onmessage = (ev) => {
       try {
@@ -120,9 +146,13 @@ export function createRealtime(handlers: RealtimeHandlers) {
   }
 
   return {
-    start() { connect(); },
+    start() {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      connect();
+    },
     stop() {
       stopped = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       if (wsTimer) clearTimeout(wsTimer);
       if (getTimer) clearInterval(getTimer);
       stopPolling();

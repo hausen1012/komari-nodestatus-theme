@@ -926,6 +926,13 @@ html[data-card-density="wide"] .ss-node:not(.ss-tr) {
 
 .ss-node:not(.ss-tr) {
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 230px;
+}
+
+.ss-tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 38px;
 }
 
 .ss-node:not(.ss-tr).is-online {

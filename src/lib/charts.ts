@@ -86,23 +86,37 @@ export function makeChart(
   let hoverT: number | null = null;
   let raf = 0;
 
-  function collect(): { xMin: number; xMax: number; yMax: number } | null {
-    const xs: number[] = [];
-    series.forEach((s) => s.points.forEach((p) => xs.push(p[0])));
-    if (!xs.length) return null;
-    const xMin = Math.min.apply(null, xs), xMax = Math.max.apply(null, xs);
-    let yMax = opts.max || 0;
-    if (!yMax) {
-      let m = 0;
-      series.forEach((s) => s.points.forEach((p) => { if (p[1] > m) m = p[1]; }));
-      yMax = niceMax(m);
+  let xMin = Infinity, xMax = -Infinity, dataMax = 0;
+  for (let i = 0; i < series.length; i++) {
+    const pts = series[i].points;
+    for (let j = 0; j < pts.length; j++) {
+      const tval = pts[j][0];
+      const yval = pts[j][1];
+      if (tval < xMin) xMin = tval;
+      if (tval > xMax) xMax = tval;
+      if (yval > dataMax) dataMax = yval;
     }
-    return { xMin, xMax, yMax: yMax || 1 };
   }
+  const hasData = xMin <= xMax;
+  const yMax = opts.max || (hasData ? niceMax(dataMax) : 1) || 1;
+  const box = hasData ? { xMin, xMax, yMax } : null;
+
+  const lineColor = cssVar('--line') || '#222';
+  const line2Color = cssVar('--line-2') || '#444';
+  const textColor = cssVar('--text-3') || '#888';
+  const panel3Color = cssVar('--panel-3') || '#000';
+  const fontMono = cssVar('--font-mono') || 'monospace';
+  const seriesStyles = series.map((s) => {
+    const color = cssVar(s.color) || '#0f0';
+    return {
+      color,
+      fillTop: withAlpha(color, 0.26),
+      fillBot: withAlpha(color, 0)
+    };
+  });
 
   function draw(): void {
     raf = 0;
-    const box = collect();
     const w = plot.clientWidth;
     const h = plot.clientHeight || 156;
     const dpr = window.devicePixelRatio || 1;
@@ -117,12 +131,10 @@ export function makeChart(
     const pad = { l: 42, r: 6, t: 8, b: 16 };
     const iw = Math.max(10, w - pad.l - pad.r);
     const ih = Math.max(10, h - pad.t - pad.b);
-    const lineColor = cssVar('--line') || '#222';
-    const textColor = cssVar('--text-3') || '#888';
 
     if (!box) {
       ctx.fillStyle = textColor;
-      ctx.font = '11px ' + (cssVar('--font-mono') || 'monospace');
+      ctx.font = '11px ' + fontMono;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(t('noData'), w / 2, h / 2);
@@ -159,12 +171,12 @@ export function makeChart(
       ctx.fillText(hhmm(tval), x, h - pad.b + 4);
     });
 
-    series.forEach((s) => {
-      const color = cssVar(s.color) || '#0f0';
+    series.forEach((s, si) => {
+      const st = seriesStyles[si];
       if (s.points.length) {
         const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t + ih);
-        grad.addColorStop(0, withAlpha(color, 0.26));
-        grad.addColorStop(1, withAlpha(color, 0));
+        grad.addColorStop(0, st.fillTop);
+        grad.addColorStop(1, st.fillBot);
         ctx.fillStyle = grad;
         ctx.beginPath();
         s.points.forEach((p, idx) => {
@@ -177,7 +189,7 @@ export function makeChart(
         ctx.fill();
       }
 
-      ctx.strokeStyle = color;
+      ctx.strokeStyle = st.color;
       ctx.lineWidth = 1.6;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
@@ -191,7 +203,7 @@ export function makeChart(
 
     if (hoverT != null && series[0] && series[0].points.length) {
       const cx = X(hoverT);
-      ctx.strokeStyle = cssVar('--line-2') || '#444';
+      ctx.strokeStyle = line2Color;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(cx, pad.t);
@@ -199,14 +211,14 @@ export function makeChart(
       ctx.stroke();
 
       const rows: string[] = [];
-      series.forEach((s) => {
+      series.forEach((s, si) => {
         const p = nearest(s.points, hoverT as number);
         if (!p) return;
-        ctx.fillStyle = cssVar(s.color) || '#0f0';
+        ctx.fillStyle = seriesStyles[si].color;
         ctx.beginPath();
         ctx.arc(X(p[0]), Y(p[1]), 2.6, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = cssVar('--panel-3') || '#000';
+        ctx.fillStyle = panel3Color;
         ctx.beginPath();
         ctx.arc(X(p[0]), Y(p[1]), 1.1, 0, Math.PI * 2);
         ctx.fill();
@@ -226,22 +238,28 @@ export function makeChart(
     if (!raf) raf = requestAnimationFrame(draw);
   }
 
-  function onMove(ev: MouseEvent): void {
-    const box = collect();
+  function updateHoverClientX(clientX: number): void {
     if (!box) return;
     const rect = canvas.getBoundingClientRect();
-    const x = ev.clientX - rect.left;
-    const pad = { l: 42, r: 6 };
-    const iw = Math.max(10, rect.width - pad.l - pad.r);
-    const f = clamp((x - pad.l) / iw, 0, 1);
+    const x = clientX - rect.left;
+    const padL = 42, padR = 6;
+    const iw = Math.max(10, rect.width - padL - padR);
+    const f = clamp((x - padL) / iw, 0, 1);
     hoverT = box.xMin + (box.xMax - box.xMin) * f;
     schedule();
   }
 
+  function onMove(ev: MouseEvent): void { updateHoverClientX(ev.clientX); }
+  function onTouch(ev: TouchEvent): void {
+    if (ev.touches.length) updateHoverClientX(ev.touches[0].clientX);
+  }
   function onLeave(): void { hoverT = null; schedule(); }
 
   canvas.addEventListener('mousemove', onMove);
   canvas.addEventListener('mouseleave', onLeave);
+  canvas.addEventListener('touchstart', onTouch, { passive: true });
+  canvas.addEventListener('touchmove', onTouch, { passive: true });
+  canvas.addEventListener('touchend', onLeave, { passive: true });
 
   let ro: ResizeObserver | null = null;
   if (typeof ResizeObserver === 'function') {
@@ -258,6 +276,9 @@ export function makeChart(
     else window.removeEventListener('resize', schedule);
     canvas.removeEventListener('mousemove', onMove);
     canvas.removeEventListener('mouseleave', onLeave);
+    canvas.removeEventListener('touchstart', onTouch);
+    canvas.removeEventListener('touchmove', onTouch);
+    canvas.removeEventListener('touchend', onLeave);
     if (raf) cancelAnimationFrame(raf);
   };
 }

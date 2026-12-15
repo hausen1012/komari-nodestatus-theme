@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { t } from '../lib/core';
 import { adminUrl } from '../lib/api';
 import type { Session } from '../lib/types';
@@ -12,7 +13,7 @@ interface Props {
   onLogout: () => void;
 }
 
-export default function Header(props: Props) {
+const Header = memo(function Header(props: Props) {
   const {
     view, appearance, session,
     onToggleView, onToggleTheme, onLogin, onLogout
@@ -64,4 +65,6 @@ export default function Header(props: Props) {
       </div>
     </header>
   );
-}
+});
+
+export default Header;

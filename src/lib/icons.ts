@@ -6,10 +6,18 @@ const osAssets = import.meta.glob('../assets/os/*', {
   eager: true, query: '?url', import: 'default'
 }) as Record<string, string>;
 
-function assetUrl(map: Record<string, string>, file: string): string {
-  const key = Object.keys(map).find((k) => k.endsWith('/' + file));
-  return key ? map[key] : '';
+function buildFileIndex(map: Record<string, string>): Record<string, string> {
+  const index: Record<string, string> = Object.create(null);
+  for (const key in map) {
+    const slash = key.lastIndexOf('/');
+    const file = slash >= 0 ? key.slice(slash + 1) : key;
+    index[file] = map[key];
+  }
+  return index;
 }
+
+const flagIndex = buildFileIndex(flagAssets);
+const osIndex = buildFileIndex(osAssets);
 
 const RI_A = 0x1f1e6;
 const RI_Z = 0x1f1ff;
@@ -37,7 +45,7 @@ export function regionLabel(region?: string): string {
 
 export function flagUrl(region?: string): string {
   const code = regionCode(region);
-  return code ? assetUrl(flagAssets, code + '.svg') : '';
+  return code ? (flagIndex[code + '.svg'] || '') : '';
 }
 
 const OS_FILES: [RegExp, string][] = [
@@ -59,5 +67,5 @@ const OS_FILES: [RegExp, string][] = [
 export function osIconUrl(os?: string): string {
   const raw = String(os || '').toLowerCase();
   const hit = OS_FILES.find(([re]) => re.test(raw));
-  return assetUrl(osAssets, hit ? hit[1] : 'linux.svg');
+  return osIndex[hit ? hit[1] : 'linux.svg'] || '';
 }

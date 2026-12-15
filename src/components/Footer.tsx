@@ -1,9 +1,11 @@
+import { memo } from 'react';
+
 interface Props {
   version: string;
   themeVersion: string;
 }
 
-export default function Footer({ version, themeVersion }: Props) {
+const Footer = memo(function Footer({ version, themeVersion }: Props) {
   return (
     <footer className="km-footer ss-footer">
       <span className="ss-foot-item">
@@ -47,4 +49,6 @@ export default function Footer({ version, themeVersion }: Props) {
       </span>
     </footer>
   );
-}
+});
+
+export default Footer;
