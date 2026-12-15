@@ -90,6 +90,9 @@ export default function App() {
         view={d.view}
         appearance={d.appearance}
         session={d.session}
+        brandIcon={d.cfg.brand_icon}
+        brandTitle={d.cfg.brand_title}
+        brandSubtitle={d.cfg.brand_subtitle}
         onToggleView={d.toggleView}
         onToggleTheme={d.toggleTheme}
         onLogin={openLogin}

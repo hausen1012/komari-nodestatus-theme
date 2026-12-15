@@ -302,6 +302,14 @@ html[data-grid="off"] .ss-bg::after {
   color: var(--accent);
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
+  overflow: hidden;
+}
+
+.ss-brand-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .ss-brand-text {
@@ -311,10 +319,21 @@ html[data-grid="off"] .ss-bg::after {
 }
 
 .ss-brand-text strong {
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.19em;
+  font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "HarmonyOS Sans SC", "Segoe UI", "Noto Sans SC",
+    "Microsoft YaHei", sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
   white-space: nowrap;
+}
+
+.ss-brand-text.is-solo strong {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
 }
 
 .ss-brand-text em {
@@ -2679,10 +2698,15 @@ body.ss-lock {
 
   .ss-brand-text strong {
     display: block;
-    font-size: 11px;
-    letter-spacing: 0.12em;
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .ss-brand-text.is-solo strong {
+    font-size: 14.5px;
+    letter-spacing: 0.02em;
   }
 
   .ss-tools {

@@ -123,6 +123,52 @@
           "zh-CN": "仅卡片视图生效：compact 为紧凑多列，standard 为标准布局，wide 为宽松大卡。",
           "en": "Grid view only: compact (more columns), standard (balanced), wide (spacious cards)."
         }
+      },
+      {
+        "name": {
+          "zh-CN": "站点标识",
+          "en": "Branding"
+        },
+        "type": "title"
+      },
+      {
+        "key": "brand_icon",
+        "name": {
+          "zh-CN": "站点图标",
+          "en": "Site icon"
+        },
+        "type": "string",
+        "default": "",
+        "help": {
+          "zh-CN": "支持图片 URL 或站内路径（如 /themes/NodeStatus/dist/assets/logo.svg）；留空使用默认图标。",
+          "en": "Image URL or site path; leave empty to use the default icon."
+        }
+      },
+      {
+        "key": "brand_title",
+        "name": {
+          "zh-CN": "主标题",
+          "en": "Title"
+        },
+        "type": "string",
+        "default": "",
+        "help": {
+          "zh-CN": "导航栏主标题；留空则显示默认（NODE STATUS）。",
+          "en": "Primary navbar title; leave empty for default (NODE STATUS)."
+        }
+      },
+      {
+        "key": "brand_subtitle",
+        "name": {
+          "zh-CN": "副标题",
+          "en": "Subtitle"
+        },
+        "type": "string",
+        "default": "节点监控面板",
+        "help": {
+          "zh-CN": "主标题下方的副标题；留空则隐藏。",
+          "en": "Subtitle below the title; leave empty to hide."
+        }
       }
     ]
   }

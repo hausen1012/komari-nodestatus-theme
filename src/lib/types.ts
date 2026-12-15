@@ -54,6 +54,9 @@ export interface ThemeConfig {
   show_search: boolean;
   mobile_show_traffic: boolean;
   card_columns: CardDensity;
+  brand_icon: string;
+  brand_title: string;
+  brand_subtitle: string;
   [key: string]: any;
 }
 

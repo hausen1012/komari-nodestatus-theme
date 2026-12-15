@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { t } from '../lib/core';
 import { adminUrl } from '../lib/api';
 import type { Session } from '../lib/types';
@@ -7,31 +7,54 @@ interface Props {
   view: 'list' | 'grid';
   appearance: string;
   session: Session;
+  brandIcon: string;
+  brandTitle: string;
+  brandSubtitle: string;
   onToggleView: () => void;
   onToggleTheme: () => void;
   onLogin: () => void;
   onLogout: () => void;
 }
 
+function isSafeIconUrl(url: string): boolean {
+  if (!url) return false;
+  return /^(https?:\/\/|\/(?!\/)|\.{1,2}\/|data:image\/)/i.test(url);
+}
+
 const Header = memo(function Header(props: Props) {
   const {
     view, appearance, session,
+    brandIcon, brandTitle, brandSubtitle,
     onToggleView, onToggleTheme, onLogin, onLogout
   } = props;
+  const [iconError, setIconError] = useState(false);
+
+  useEffect(() => {
+    setIconError(false);
+  }, [brandIcon]);
+
+  const showCustomIcon = isSafeIconUrl(brandIcon) && !iconError;
+  const title = brandTitle.trim() || 'NODE STATUS';
+  const subtitle = brandSubtitle.trim();
+
   return (
     <header className="km-navbar ss-header">
       <div className="ss-head-in">
-        <a className="ss-brand" href="#" aria-label="NodeStatus">
+        <a className="ss-brand" href="#" aria-label={title}>
           <span className="ss-brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <rect x="3" y="4" width="18" height="5" rx="1.4" />
-              <rect x="3" y="15" width="18" height="5" rx="1.4" />
-              <path d="M6.5 6.5h.01M6.5 17.5h.01" strokeWidth="2.4" />
-            </svg>
+            {showCustomIcon ? (
+              <img className="ss-brand-img" src={brandIcon} alt="" onError={() => setIconError(true)} />
+            ) : (
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                <rect x="3" y="4" width="18" height="5" rx="1.4" />
+                <rect x="3" y="15" width="18" height="5" rx="1.4" />
+                <path d="M6.5 6.5h.01M6.5 17.5h.01" strokeWidth="2.4" />
+              </svg>
+            )}
           </span>
-          <span className="ss-brand-text">
-            <strong>NODE STATUS</strong>
-            <em>{t('brandSub')}</em>
+          <span className={'ss-brand-text' + (subtitle ? '' : ' is-solo')}>
+            <strong>{title}</strong>
+            {subtitle ? <em>{subtitle}</em> : null}
           </span>
         </a>
 

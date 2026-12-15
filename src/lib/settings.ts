@@ -28,7 +28,10 @@ export const DEFAULTS: ThemeConfig = {
   show_summary: true,
   show_search: true,
   mobile_show_traffic: true,
-  card_columns: 'standard'
+  card_columns: 'standard',
+  brand_icon: '',
+  brand_title: 'NODE STATUS',
+  brand_subtitle: '节点监控面板'
 };
 
 export function asBool(value: any, fallback: boolean): boolean {
@@ -77,6 +80,9 @@ export function resolveConfig(publicData: any): ThemeConfig {
   if (typeof cfg.default_appearance === 'string') cfg.default_appearance = cfg.default_appearance.trim().toLowerCase();
   if (typeof cfg.accent === 'string') cfg.accent = cfg.accent.trim().toLowerCase();
   cfg.card_columns = resolveCardDensity(cfg.card_columns, DEFAULTS.card_columns);
+  cfg.brand_icon = typeof cfg.brand_icon === 'string' ? cfg.brand_icon.trim() : DEFAULTS.brand_icon;
+  cfg.brand_title = typeof cfg.brand_title === 'string' && cfg.brand_title.trim() ? cfg.brand_title.trim() : DEFAULTS.brand_title;
+  cfg.brand_subtitle = typeof cfg.brand_subtitle === 'string' ? cfg.brand_subtitle.trim() : DEFAULTS.brand_subtitle;
   return cfg;
 }
 
