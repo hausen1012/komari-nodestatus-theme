@@ -104,6 +104,7 @@ export function useThemeData() {
   const [error, setError] = useState(false);
   const [toast, setToast] = useState('');
   const [version, setVersion] = useState('');
+  const [liveKind, setLiveKind] = useState<LiveKind>('idle');
   const [session, setSession] = useState<Session>({ username: '', logged_in: false });
 
   const nodesRef = useRef<NodeInfo[]>([]);
@@ -127,7 +128,7 @@ export function useThemeData() {
     setSynced(true);
   }, []);
 
-  const onLive = useCallback((kind: LiveKind) => { void kind; }, []);
+  const onLive = useCallback((kind: LiveKind) => { setLiveKind(kind); }, []);
 
   useEffect(() => {
     applyAppearance(appearance);
@@ -384,7 +385,7 @@ export function useThemeData() {
     nodes, nodeMap, statuses, online, synced,
     query, setQuery, group, setGroup,
     modalUuid, activeNode, openNode, closeNode,
-    tasks, setTasks, loading, error, toast, version,
+    tasks, setTasks, loading, error, toast, version, liveKind,
     session, login, logout,
     toggleTheme, toggleView,
     setAppearanceMode, setAccentColor, setGridEnabled,

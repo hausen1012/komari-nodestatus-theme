@@ -13,7 +13,7 @@ export const LS = {
 
 export const ACCENTS: readonly Accent[] = ['green', 'cyan', 'blue', 'violet', 'amber', 'rose'];
 
-export const VERSION = '1.0.5';
+export const VERSION = '1.0.6';
 export const TICK_MS = 3000;
 export const POLL_MS = 6000;
 
@@ -64,7 +64,8 @@ export const I18N: Record<string, string> = {
   appearanceAccent: '强调色', appearanceGrid: '背景网格纹理',
   appearanceReset: '恢复默认', appearanceResetDone: '已恢复站点默认设置',
   accentGreen: '绿色', accentCyan: '青色', accentBlue: '蓝色',
-  accentViolet: '紫色', accentAmber: '琥珀', accentRose: '玫瑰'
+  accentViolet: '紫色', accentAmber: '琥珀', accentRose: '玫瑰',
+  backToTop: '回到顶部'
 };
 
 export function t(key: string): string {

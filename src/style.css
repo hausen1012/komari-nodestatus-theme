@@ -2098,22 +2098,24 @@ body.ss-lock {
 /* ---------- footer ---------- */
 .ss-footer {
   max-width: 1240px;
-  margin: 0 auto;
-  padding: 4px 16px 28px;
+  margin: 4px auto 0;
+  padding: 16px 16px 34px;
+  border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
-  gap: 9px;
+  justify-content: center;
+  gap: 8px 12px;
   flex-wrap: wrap;
-  font-size: 11px;
-  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+  text-align: center;
 }
 
-.ss-foot-brand {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-2);
+.ss-foot-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .ss-foot-dot {
@@ -2121,34 +2123,37 @@ body.ss-lock {
   height: 3px;
   border-radius: 50%;
   background: var(--line-2);
+  flex-shrink: 0;
 }
 
-.ss-foot-muted {
+.ss-foot-link {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+  border-bottom: 1px dashed var(--line-2);
+  padding-bottom: 1px;
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.ss-foot-link:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+.ss-foot-ver {
   font-family: var(--font-mono);
-  font-size: 10px;
-}
-
-.ss-foot-actions {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ss-foot-actions button {
-  padding: 2px 7px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 10.5px;
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.ss-foot-actions button:hover {
+  font-size: 11px;
   color: var(--text-2);
-  border-color: var(--line-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-foot-ver-link {
+  text-decoration: none;
+  transition: color 0.15s var(--ease);
+}
+
+.ss-foot-ver-link:hover {
+  color: var(--accent);
 }
 
 /* ---------- toast ---------- */
@@ -2232,7 +2237,8 @@ body.ss-lock {
   }
 
   .ss-footer {
-    padding: 4px 14px 26px;
+    padding: 14px 14px 72px;
+    gap: 10px;
   }
 
   .ss-search {
@@ -2529,6 +2535,13 @@ body.ss-lock {
 }
 
 /* ---------- appearance fab ---------- */
+.ss-back-top {
+  position: fixed;
+  right: 20px;
+  bottom: 70px;
+  z-index: 44;
+}
+
 .ss-fab-wrap {
   position: fixed;
   right: 20px;
@@ -2851,6 +2864,11 @@ html[data-theme="light"] .ss-fab-panel {
 }
 
 @media (max-width: 720px) {
+  .ss-back-top {
+    right: 14px;
+    bottom: 64px;
+  }
+
   .ss-fab-wrap {
     right: 14px;
     bottom: 14px;

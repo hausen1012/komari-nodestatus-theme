@@ -8,6 +8,8 @@ import NodeList, { Chips } from './components/NodeList';
 import NodeDetail from './components/NodeDetail';
 import LoginDialog from './components/LoginDialog';
 import AppearanceFab from './components/AppearanceFab';
+import BackToTop from './components/BackToTop';
+import Footer from './components/Footer';
 
 const HEAD_ARROWS = (
   <svg className="ss-head-arrows" viewBox="0 0 14 12" width="11" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -146,13 +148,7 @@ export default function App() {
         ) : null}
       </main>
 
-      <footer className="km-footer ss-footer">
-        <span className="ss-foot-brand">NodeStatus Theme</span>
-        <span className="ss-foot-dot" aria-hidden="true" />
-        <span>Powered by Komari Monitor.</span>
-        <span className="ss-foot-dot" aria-hidden="true" />
-        <span id="ss-foot-version" className="ss-foot-muted">{d.version}</span>
-      </footer>
+      <Footer version={d.version} themeVersion={d.VERSION} />
 
       {d.activeNode ? (
         <NodeDetail
@@ -167,6 +163,8 @@ export default function App() {
       ) : null}
 
       {loginOpen ? <LoginDialog onClose={() => setLoginOpen(false)} onLogin={d.login} /> : null}
+
+      <BackToTop />
 
       <AppearanceFab
         appearance={d.appearance}
