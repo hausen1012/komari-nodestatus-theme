@@ -2,7 +2,7 @@
   "name": "NodeStatus",
   "short": "NodeStatus",
   "description": "致敬经典行式探针的数据密度与工业控制台质感：分段进度条、等宽数字、行式节点列表与实时状态灯。",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "NodeStatus",
   "url": "https://github.com/hausen1012/komari-nodestatus-theme",
   "preview": "preview.png",
