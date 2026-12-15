@@ -1,5 +1,24 @@
-import { clamp, num } from './core';
-import type { ThemeConfig } from './types';
+import type { CardDensity, ThemeConfig } from './types';
+
+export const CARD_DENSITY_WIDTH: Record<CardDensity, number> = {
+  compact: 280,
+  standard: 340,
+  wide: 440
+};
+
+export function resolveCardDensity(value: any, fallback: CardDensity = 'standard'): CardDensity {
+  if (typeof value === 'string') {
+    const low = value.trim().toLowerCase();
+    if (low === 'compact' || low === 'standard' || low === 'wide') return low;
+    const n = Number(low);
+    if (isFinite(n) && n > 0) {
+      return n <= 305 ? 'compact' : n >= 400 ? 'wide' : 'standard';
+    }
+  } else if (typeof value === 'number' && isFinite(value) && value > 0) {
+    return value <= 305 ? 'compact' : value >= 400 ? 'wide' : 'standard';
+  }
+  return fallback;
+}
 
 export const DEFAULTS: ThemeConfig = {
   default_appearance: 'light',
@@ -9,7 +28,7 @@ export const DEFAULTS: ThemeConfig = {
   show_summary: true,
   show_search: true,
   mobile_show_traffic: true,
-  card_columns: 340
+  card_columns: 'standard'
 };
 
 export function asBool(value: any, fallback: boolean): boolean {
@@ -57,7 +76,7 @@ export function resolveConfig(publicData: any): ThemeConfig {
   if (typeof cfg.default_view === 'string') cfg.default_view = cfg.default_view.trim().toLowerCase();
   if (typeof cfg.default_appearance === 'string') cfg.default_appearance = cfg.default_appearance.trim().toLowerCase();
   if (typeof cfg.accent === 'string') cfg.accent = cfg.accent.trim().toLowerCase();
-  cfg.card_columns = clamp(num(cfg.card_columns) || 340, 260, 620);
+  cfg.card_columns = resolveCardDensity(cfg.card_columns, DEFAULTS.card_columns);
   return cfg;
 }
 
@@ -65,13 +84,15 @@ export function applyConfigToDom(
   cfg: ThemeConfig,
   _appearance: string,
   view: string,
-  overrides?: { backgroundGrid?: boolean; mobileShowTraffic?: boolean; cardColumns?: number }
+  overrides?: { backgroundGrid?: boolean; mobileShowTraffic?: boolean; cardColumns?: CardDensity }
 ): void {
   const gridOn = overrides?.backgroundGrid !== undefined ? overrides.backgroundGrid : cfg.background_grid !== false;
   const mobileTrafficOn = overrides?.mobileShowTraffic !== undefined ? overrides.mobileShowTraffic : cfg.mobile_show_traffic !== false;
-  const cardMin = clamp(num(overrides?.cardColumns !== undefined ? overrides.cardColumns : cfg.card_columns) || 340, 260, 620);
+  const density = resolveCardDensity(overrides?.cardColumns !== undefined ? overrides.cardColumns : cfg.card_columns);
+  const cardMin = CARD_DENSITY_WIDTH[density];
   document.documentElement.dataset.view = view === 'grid' ? 'grid' : 'list';
   document.documentElement.dataset.grid = gridOn ? 'on' : 'off';
   document.documentElement.dataset.mobileTraffic = mobileTrafficOn ? 'on' : 'off';
+  document.documentElement.dataset.cardDensity = density;
   document.documentElement.style.setProperty('--card-min', cardMin + 'px');
 }

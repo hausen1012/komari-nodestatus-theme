@@ -119,14 +119,15 @@
       {
         "key": "card_columns",
         "name": {
-          "zh-CN": "卡片最小宽度",
-          "en": "Card min width"
+          "zh-CN": "卡片展示",
+          "en": "Card display"
         },
-        "type": "number",
-        "default": 340,
+        "type": "select",
+        "options": "compact,standard,wide",
+        "default": "standard",
         "help": {
-          "zh-CN": "仅卡片视图生效，单位 px，建议 300 - 460。",
-          "en": "Grid view only, in px. 300-460 recommended."
+          "zh-CN": "仅卡片视图生效：compact 为紧凑多列，standard 为标准布局，wide 为宽松大卡。",
+          "en": "Grid view only: compact (more columns), standard (balanced), wide (spacious cards)."
         }
       }
     ]

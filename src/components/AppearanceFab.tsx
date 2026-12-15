@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ACCENTS, t } from '../lib/core';
-import type { Accent, Appearance, View } from '../lib/types';
+import type { Accent, Appearance, CardDensity, View } from '../lib/types';
 
 interface Props {
   appearance: Appearance;
@@ -10,7 +10,7 @@ interface Props {
   showSummary: boolean;
   showSearch: boolean;
   mobileShowTraffic: boolean;
-  cardColumns: number;
+  cardColumns: CardDensity;
   hasCustom: boolean;
   onChangeAppearance: (value: Appearance) => void;
   onChangeAccent: (value: Accent) => void;
@@ -19,7 +19,7 @@ interface Props {
   onChangeShowSummary: (value: boolean) => void;
   onChangeShowSearch: (value: boolean) => void;
   onChangeMobileTraffic: (value: boolean) => void;
-  onChangeCardColumns: (value: number) => void;
+  onChangeCardColumns: (value: CardDensity) => void;
   onReset: () => void;
 }
 
@@ -153,21 +153,21 @@ export default function AppearanceFab(props: Props) {
               onToggle={() => onChangeMobileTraffic(!mobileShowTraffic)}
             />
 
-            <div className={'ss-fab-range-sec' + (view !== 'grid' ? ' is-dim' : '')}>
-              <div className="ss-fab-range-head">
-                <label className="ss-fab-row-label" htmlFor="ss-card-cols-range">{t('displayCardColumns')}</label>
-                <span className="ss-fab-range-val">{cardColumns} px</span>
+            <div className={'ss-fab-sec ss-fab-card-density' + (view !== 'grid' ? ' is-dim' : '')}>
+              <div className="ss-fab-label">{t('displayCardColumns')}</div>
+              <div className="ss-fab-seg" role="group" aria-label={t('displayCardColumns')}>
+                {(['compact', 'standard', 'wide'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={'ss-fab-seg-btn' + (cardColumns === mode ? ' is-active' : '')}
+                    aria-pressed={cardColumns === mode}
+                    onClick={() => onChangeCardColumns(mode)}
+                  >
+                    {t(mode === 'compact' ? 'cardCompact' : mode === 'wide' ? 'cardWide' : 'cardStandard')}
+                  </button>
+                ))}
               </div>
-              <input
-                id="ss-card-cols-range"
-                className="ss-fab-range"
-                type="range"
-                min={260}
-                max={620}
-                step={10}
-                value={cardColumns}
-                onChange={(ev) => onChangeCardColumns(Number(ev.target.value))}
-              />
             </div>
           </div>
 

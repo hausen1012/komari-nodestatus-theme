@@ -4,11 +4,11 @@ import {
   normalizeAccent, normalizeAppearance, t
 } from './core';
 import { api, fetchMe, getApiBase, requestLogout, resolveBase, submitLogin } from './api';
-import { DEFAULTS, applyConfigToDom, resolveConfig } from './settings';
+import { DEFAULTS, applyConfigToDom, resolveCardDensity, resolveConfig } from './settings';
 import { createMockData, isMock, mockRecords, tickMockStatuses } from './mock';
 import { createRealtime } from './realtime';
 import type {
-  Accent, Appearance, IngestPayload, LiveKind, NodeInfo, NodeStatus,
+  Accent, Appearance, CardDensity, IngestPayload, LiveKind, NodeInfo, NodeStatus,
   PingTask, Session, ThemeConfig, View
 } from './types';
 
@@ -47,12 +47,10 @@ function readStoredBool(key: string): boolean | null {
   return null;
 }
 
-function readStoredCardColumns(): number | null {
+function readStoredCardColumns(): CardDensity | null {
   const v = storedValue(LS.cardColumns);
   if (v === null || v.trim() === '') return null;
-  const n = Number(v);
-  if (!isFinite(n) || n <= 0) return null;
-  return clamp(Math.round(n), 260, 620);
+  return resolveCardDensity(v);
 }
 
 function readStoredView(): View | null {
@@ -89,7 +87,7 @@ export function useThemeData() {
   const [showSummary, setShowSummary] = useState<boolean>(() => readStoredBool(LS.showSummary) ?? DEFAULTS.show_summary);
   const [showSearch, setShowSearch] = useState<boolean>(() => readStoredBool(LS.showSearch) ?? DEFAULTS.show_search);
   const [mobileShowTraffic, setMobileShowTraffic] = useState<boolean>(() => readStoredBool(LS.mobileTraffic) ?? DEFAULTS.mobile_show_traffic);
-  const [cardColumns, setCardColumns] = useState<number>(() => readStoredCardColumns() ?? DEFAULTS.card_columns);
+  const [cardColumns, setCardColumns] = useState<CardDensity>(() => readStoredCardColumns() ?? DEFAULTS.card_columns);
   const [hasCustomAppearance, setHasCustomAppearance] = useState<boolean>(() => hasStoredOverride());
   const [cfg, setCfg] = useState<ThemeConfig>(DEFAULTS);
   const [nodes, setNodes] = useState<NodeInfo[]>([]);
@@ -289,10 +287,10 @@ export function useThemeData() {
     setHasCustomAppearance(true);
   }, []);
 
-  const setCardColumnsWidth = useCallback((next: number) => {
-    const val = clamp(Math.round(next) || 340, 260, 620);
+  const setCardColumnsWidth = useCallback((next: CardDensity) => {
+    const val = resolveCardDensity(next);
     setCardColumns(val);
-    saveValue(LS.cardColumns, String(val));
+    saveValue(LS.cardColumns, val);
     setHasCustomAppearance(true);
   }, []);
 

@@ -19,27 +19,73 @@ interface Props {
 const ICO_IN = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v13" /><path d="m6 12 6 6 6-6" /></svg>;
 const ICO_OUT = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V6" /><path d="m6 12 6-6 6 6" /></svg>;
 
+const SEG_COUNT = 32;
+
 function fmtMetric(v: number): string {
   return isFinite(Number(v)) ? Number(v).toFixed(1) : '\u2014';
 }
 
-function Metric({ name, label, value, bar, title }: { name: string; label: string; value: string; bar: number; title?: string }) {
+function SegmentedBar({ name, value }: { name: string; value: number }) {
+  const valid = isFinite(value);
+  const v = valid ? clamp(value, 0, 100) : 0;
+  const lvl = level(v);
+  const step = 100 / SEG_COUNT;
+
   return (
-    <div className="ss-metric">
-      <span className="ss-metric-k">{label}</span>
-      <span className="ss-metric-v" data-m={name} title={title}>{value}<i>%</i></span>
-      <span className="ss-bar" data-lvl={level(bar)} data-bar={name}>
-        <i style={{ width: clamp(bar, 0, 100).toFixed(1) + '%' }} />
+    <span
+      className="ss-bar ss-seg-bar"
+      data-lvl={lvl}
+      data-bar={name}
+      role="progressbar"
+      aria-valuenow={valid ? Math.round(v) : 0}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      {Array.from({ length: SEG_COUNT }, (_, idx) => {
+        const segStart = idx * step;
+        const fill = valid ? clamp(((v - segStart) / step) * 100, 0, 100) : 0;
+        const isHead = fill > 0 && fill < 99.5;
+        const cls = fill >= 99.5
+          ? 'ss-seg is-on is-full'
+          : isHead
+            ? 'ss-seg is-on is-head'
+            : 'ss-seg';
+        return (
+          <span key={idx} className={cls}>
+            {fill > 0 ? <i style={{ width: fill.toFixed(1) + '%' }} /> : null}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+function Metric({ name, label, sub, value, bar, title }: { name: string; label: string; sub?: string; value: string; bar: number; title?: string }) {
+  const lvl = level(bar);
+  return (
+    <div className="ss-metric" data-lvl={lvl} data-metric={name}>
+      <span className="ss-metric-head">
+        <i className="ss-metric-pip" aria-hidden="true" />
+        <span className="ss-metric-k">{label}</span>
+        {sub ? <span className="ss-metric-sub">{sub}</span> : null}
       </span>
+      <span className="ss-metric-v" data-m={name} title={title}>{value}<i>%</i></span>
+      <SegmentedBar name={name} value={bar} />
     </div>
   );
 }
 
-function Speed({ dir, icon, value }: { dir: 'in' | 'out'; icon: React.ReactNode; value: any }) {
+function Speed({ dir, label, icon, value, total }: { dir: 'in' | 'out'; label: string; icon: React.ReactNode; value: any; total?: string }) {
   const p = splitBytes(value);
+  const empty = num(value) <= 0;
   return (
-    <span className="ss-net-item" data-dir={dir} data-net={dir}>
-      {icon}<b>{p[0]}<u>{p[1]}/s</u></b>
+    <span className={'ss-net-item' + (empty ? ' is-empty' : '')} data-dir={dir} data-net={dir}>
+      <span className="ss-net-top">
+        <span className="ss-net-ico">{icon}</span>
+        <span className="ss-net-lbl">{label}</span>
+        {total ? <span className="ss-net-tot">{total}</span> : null}
+      </span>
+      <b className="ss-net-val">{p[0]}<u>{p[1]}/s</u></b>
     </span>
   );
 }
@@ -85,20 +131,22 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
     ? <img className="ss-flag" src={flagSrc} alt={regionText} title={regionText} loading="lazy" decoding="async" />
     : (regionText ? <span className="ss-flag-txt" title={regionText}>{regionText.slice(0, 3)}</span> : null);
 
+  const cpuV = status ? num(status.cpu && status.cpu.usage) : NaN;
+  const ramUsed = status && status.ram && status.ram.used;
+  const ramTotal = (status && status.ram && status.ram.total) || node.mem_total;
+  const memV = status ? pct(ramUsed, ramTotal) : NaN;
+  const diskUsed = status && status.disk && status.disk.used;
+  const diskTotal = (status && status.disk && status.disk.total) || node.disk_total;
+  const diskV = status ? pct(diskUsed, diskTotal) : NaN;
+
   const subParts: string[] = [];
   if (osShort(node.os)) subParts.push(osShort(node.os));
   if (node.cpu_cores) subParts.push(node.cpu_cores + 'C');
+  if (ramTotal) subParts.push(compactBytes(ramTotal));
+  if (node.virtualization) subParts.push(node.virtualization.toUpperCase());
 
   const isOnline = !!status && online;
   const stateText = !synced ? '\u2014' : online ? 'ONLINE' : 'OFFLINE';
-
-  const cpuV = status ? num(status.cpu && status.cpu.usage) : NaN;
-  const ramUsed = status && status.ram && status.ram.used;
-  const ramTotal = status && status.ram && status.ram.total;
-  const memV = status ? pct(ramUsed, ramTotal) : NaN;
-  const diskUsed = status && status.disk && status.disk.used;
-  const diskTotal = status && status.disk && status.disk.total;
-  const diskV = status ? pct(diskUsed, diskTotal) : NaN;
 
   if (view === 'list') {
     const hasData = !!status && online;
@@ -155,6 +203,10 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
     );
   }
 
+  const cpuSub = node.cpu_cores ? node.cpu_cores + 'C' : undefined;
+  const memSub = isOnline && ramTotal ? compactBytes(ramUsed) + ' / ' + compactBytes(ramTotal) : undefined;
+  const diskSub = isOnline && diskTotal ? compactBytes(diskUsed) + ' / ' + compactBytes(diskTotal) : undefined;
+
   return (
     <article
       className={'km-node-card ss-node' + (isOnline ? ' is-online' : '') + (!online ? ' is-offline' : '')}
@@ -168,31 +220,44 @@ export default function NodeCard({ node, index, status, online, synced, cfg, vie
         {flagNode}
         <span className="ss-name-wrap">
           <span className="ss-name" title={node.name || node.uuid}>{node.name || node.uuid}</span>
-          <span className="ss-sub">{subParts.join(' · ')}</span>
+          <span className="ss-sub">
+            <OsIcon os={node.os} />
+            <span>{subParts.join(' · ')}</span>
+          </span>
         </span>
         <span className="ss-pill" data-state>{stateText}</span>
       </header>
 
       <div className="ss-metrics">
-        <Metric name="cpu" label="CPU" value={fmtMetric(cpuV)} bar={num(cpuV)} />
-        <Metric name="mem" label={t('mem')} value={fmtMetric(memV)} bar={num(memV)} title={status ? fmtBytes(ramUsed) + ' / ' + fmtBytes(ramTotal) : undefined} />
-        <Metric name="disk" label={t('disk')} value={fmtMetric(diskV)} bar={num(diskV)} title={status ? fmtBytes(diskUsed) + ' / ' + fmtBytes(diskTotal) : undefined} />
+        <Metric name="cpu" label="CPU" sub={cpuSub} value={fmtMetric(isOnline ? cpuV : NaN)} bar={isOnline ? num(cpuV) : NaN} />
+        <Metric name="mem" label={t('mem')} sub={memSub} value={fmtMetric(isOnline ? memV : NaN)} bar={isOnline ? num(memV) : NaN} title={isOnline ? fmtBytes(ramUsed) + ' / ' + fmtBytes(ramTotal) : undefined} />
+        <Metric name="disk" label={t('disk')} sub={diskSub} value={fmtMetric(isOnline ? diskV : NaN)} bar={isOnline ? num(diskV) : NaN} title={isOnline ? fmtBytes(diskUsed) + ' / ' + fmtBytes(diskTotal) : undefined} />
       </div>
 
       <div className="ss-net">
-        <Speed dir="in" icon={ICO_IN} value={status && status.network && status.network.down} />
-        <Speed dir="out" icon={ICO_OUT} value={status && status.network && status.network.up} />
+        <Speed
+          dir="in"
+          label={t('down')}
+          icon={ICO_IN}
+          value={isOnline && status.network && status.network.down}
+          total={isOnline ? compactBytes(status.network && status.network.totalDown) : undefined}
+        />
+        <Speed
+          dir="out"
+          label={t('up')}
+          icon={ICO_OUT}
+          value={isOnline && status.network && status.network.up}
+          total={isOnline ? compactBytes(status.network && status.network.totalUp) : undefined}
+        />
       </div>
 
       <footer className="ss-node-foot">
-        <span className="ss-f"><i>{t('load')}</i><b data-f="load">{status && status.load ? num(status.load.load1).toFixed(2) : '\u2014'}</b></span>
-        <span className="ss-f"><i>{t('uptime')}</i><b data-f="uptime">{status ? fmtUptime(status.uptime) : '\u2014'}</b></span>
-        <span className="ss-f"><i>{t('conn')}</i><b data-f="conn">{status ? String(num(status.connections && status.connections.tcp)) : '\u2014'}</b></span>
-        <span className="ss-f" data-f="trafficWrap">
-          <i>{t('traffic')}</i>
-          <b data-f="traffic">
-            ↓{compactBytes(status && status.network && status.network.totalDown)} ↑{compactBytes(status && status.network && status.network.totalUp)}
-          </b>
+        <span className="ss-f"><i>{t('load')}</i><b data-f="load">{isOnline && status.load ? num(status.load.load1).toFixed(2) : '\u2014'}</b></span>
+        <span className="ss-f"><i>{t('uptime')}</i><b data-f="uptime">{isOnline ? fmtUptime(status.uptime) : '\u2014'}</b></span>
+        <span className="ss-f"><i>{t('conn')}</i><b data-f="conn">{isOnline ? String(num(status.connections && status.connections.tcp)) : '\u2014'}</b></span>
+        <span className="ss-f" data-f="procWrap">
+          <i>{t('proc')}</i>
+          <b data-f="proc">{isOnline && status.process != null ? String(num(status.process)) : '\u2014'}</b>
         </span>
       </footer>
     </article>

@@ -1,6 +1,7 @@
 export type Appearance = 'light' | 'dark' | 'system';
 export type Accent = 'green' | 'cyan' | 'blue' | 'violet' | 'amber' | 'rose';
 export type View = 'list' | 'grid';
+export type CardDensity = 'compact' | 'standard' | 'wide';
 export type LiveKind = 'idle' | 'ws' | 'poll' | 'dead';
 
 export interface NodeInfo {
@@ -52,7 +53,7 @@ export interface ThemeConfig {
   show_summary: boolean;
   show_search: boolean;
   mobile_show_traffic: boolean;
-  card_columns: number;
+  card_columns: CardDensity;
   [key: string]: any;
 }
 
