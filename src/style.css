@@ -181,9 +181,9 @@ svg {
 
 /* ---------- boot shell ---------- */
 .ss-boot {
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 84px 16px 20px;
+  padding: 84px 20px 20px;
   display: grid;
   gap: 12px;
 }
@@ -444,9 +444,9 @@ html[data-view="list"] .ss-ico-list {
 
 /* ---------- layout ---------- */
 .ss-main {
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 20px 16px 36px;
+  padding: 20px 20px 36px;
 }
 
 html[data-view="list"] .ss-bar-row {
@@ -820,12 +820,6 @@ html[data-view="list"] .ss-bar-row {
 .ss-chip.is-active b {
   color: var(--accent);
   opacity: 0.8;
-}
-
-html[data-view="list"] .ss-main {
-  width: 95vw;
-  max-width: 1440px;
-  padding: 24px 0 36px;
 }
 
 /* ---------- dense table (list view) ---------- */
@@ -2615,9 +2609,9 @@ body.ss-lock {
 
 /* ---------- footer ---------- */
 .ss-footer {
-  max-width: 1240px;
+  max-width: 1480px;
   margin: 4px auto 0;
-  padding: 16px 16px 34px;
+  padding: 16px 20px 34px;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
