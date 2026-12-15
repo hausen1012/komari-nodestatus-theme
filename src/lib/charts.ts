@@ -27,6 +27,12 @@ export function niceMax(v: number): number {
   return nf * exp;
 }
 
+function escHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (ch) =>
+    ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'
+  );
+}
+
 function nearest(points: ChartPoint[], target: number): ChartPoint | null {
   if (!points.length) return null;
   let lo = 0, hi = points.length - 1;
@@ -259,8 +265,10 @@ export function makeChart(
         const p = nearest(s.points, hoverT as number);
         if (!p) return;
         const yv = p[1];
+        const color = seriesStyles[si].color;
+        let valText: string;
         if (yv != null && isFinite(yv)) {
-          ctx.fillStyle = seriesStyles[si].color;
+          ctx.fillStyle = color;
           ctx.beginPath();
           ctx.arc(X(p[0]), Y(yv), 2.6, 0, Math.PI * 2);
           ctx.fill();
@@ -268,15 +276,44 @@ export function makeChart(
           ctx.beginPath();
           ctx.arc(X(p[0]), Y(yv), 1.1, 0, Math.PI * 2);
           ctx.fill();
-          rows.push('<span>' + s.label + ' <b>' + (opts.tipFmt ? opts.tipFmt(yv) : yv.toFixed(1)) + '</b></span>');
+          valText = opts.tipFmt ? opts.tipFmt(yv) : yv.toFixed(1);
         } else {
-          rows.push('<span>' + s.label + ' <b>' + t('pingLoss') + '</b></span>');
+          valText = t('pingLoss');
         }
+        rows.push(
+          '<div class="ss-chart-tip-row">' +
+            '<i class="ss-chart-tip-dot" style="background:' + color + '"></i>' +
+            '<span class="ss-chart-tip-name">' + escHtml(s.label) + '</span>' +
+            '<b class="ss-chart-tip-val">' + escHtml(valText) + '</b>' +
+          '</div>'
+        );
       });
 
-      tip.innerHTML = '<div style="color:var(--text-3)">' + hhmm(hoverT) + '</div>' + rows.join('');
-      tip.style.left = clamp(cx, 54, w - 54) + 'px';
-      tip.style.top = (pad.t + 6) + 'px';
+      const useCols = rows.length > 6 && w >= 380;
+      tip.classList.toggle('is-cols', useCols);
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      tip.innerHTML =
+        '<div class="ss-chart-tip-time">' + hhmm(hoverT) + '</div>' +
+        '<div class="ss-chart-tip-list">' + rows.join('') + '</div>';
+
+      const edge = 4;
+      const tipW = tip.offsetWidth;
+      const tipH = tip.offsetHeight;
+      const maxLeft = Math.max(edge, w - tipW - edge);
+      let left: number;
+      if (cx + 10 + tipW <= w - edge) {
+        left = cx + 10;
+      } else if (cx - 10 - tipW >= edge) {
+        left = cx - 10 - tipW;
+      } else {
+        left = clamp(cx - tipW / 2, edge, maxLeft);
+      }
+      const maxTop = Math.max(edge, h - tipH - edge);
+      const top = clamp(pad.t + 2, edge, maxTop);
+
+      tip.style.left = Math.round(left) + 'px';
+      tip.style.top = Math.round(top) + 'px';
       tip.style.opacity = '1';
     } else {
       tip.style.opacity = '0';
@@ -309,6 +346,7 @@ export function makeChart(
   canvas.addEventListener('touchstart', onTouch, { passive: true });
   canvas.addEventListener('touchmove', onTouch, { passive: true });
   canvas.addEventListener('touchend', onLeave, { passive: true });
+  canvas.addEventListener('touchcancel', onLeave, { passive: true });
 
   let ro: ResizeObserver | null = null;
   if (typeof ResizeObserver === 'function') {
@@ -338,6 +376,7 @@ export function makeChart(
     canvas.removeEventListener('touchstart', onTouch);
     canvas.removeEventListener('touchmove', onTouch);
     canvas.removeEventListener('touchend', onLeave);
+    canvas.removeEventListener('touchcancel', onLeave);
     if (raf) cancelAnimationFrame(raf);
   };
 }
