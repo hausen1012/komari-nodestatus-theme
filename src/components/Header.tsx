@@ -41,7 +41,7 @@ const Header = memo(function Header(props: Props) {
     <header className="km-navbar ss-header">
       <div className="ss-head-in">
         <a className="ss-brand" href="#" aria-label={title}>
-          <span className="ss-brand-mark" aria-hidden="true">
+          <span className={'ss-brand-mark' + (showCustomIcon ? ' is-custom' : '')} aria-hidden="true">
             {showCustomIcon ? (
               <img className="ss-brand-img" src={brandIcon} alt="" onError={() => setIconError(true)} />
             ) : (

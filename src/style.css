@@ -305,6 +305,11 @@ html[data-grid="off"] .ss-bg::after {
   overflow: hidden;
 }
 
+.ss-brand-mark.is-custom {
+  background: transparent;
+  border: 0;
+}
+
 .ss-brand-img {
   width: 100%;
   height: 100%;
