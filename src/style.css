@@ -161,9 +161,7 @@ svg {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline: none;
 }
 
 .ss-skip {
@@ -973,9 +971,6 @@ html[data-theme="dark"] .ss-node:not(.ss-tr):hover {
   box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.65);
 }
 
-.ss-node:focus-visible {
-  outline-offset: 1px;
-}
 
 .ss-node.is-hidden {
   display: none;
@@ -2874,16 +2869,6 @@ html[data-theme="light"] .ss-fab {
   color: var(--accent);
   border-color: var(--accent-line);
   background: var(--accent-soft);
-}
-
-.ss-fab-dot {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 .ss-fab-panel {

@@ -263,7 +263,6 @@ export default function AppearanceFab(props: Props) {
           <circle cx="9" cy="12" r="2" />
           <circle cx="17" cy="17" r="2" />
         </svg>
-        <span className="ss-fab-dot" aria-hidden="true" />
       </button>
     </div>
   );
