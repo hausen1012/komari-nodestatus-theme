@@ -8,7 +8,7 @@ export default function BackToTop() {
     const check = () => {
       const doc = document.documentElement;
       const hasScroll = doc.scrollHeight > window.innerHeight + 20;
-      setVisible(hasScroll && window.scrollY > 120);
+      setVisible(hasScroll && window.scrollY > 40);
     };
 
     check();
