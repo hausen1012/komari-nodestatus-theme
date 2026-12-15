@@ -9,7 +9,8 @@
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", "JetBrains Mono",
-    "Cascadia Mono", "Roboto Mono", Consolas, monospace;
+    "Cascadia Mono", "Roboto Mono", Consolas, "Noto Sans SC", "PingFang SC",
+    "Microsoft YaHei", monospace;
   --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
   --radius: 6px;
   --radius-sm: 4px;
@@ -127,8 +128,13 @@ body.ss {
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+}
+
+@media (-webkit-min-device-pixel-ratio: 2),
+(min-resolution: 192dpi) {
+  body.ss {
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 h1,
@@ -1553,11 +1559,11 @@ body.ss-lock {
   align-items: center;
   gap: 8px;
   margin-bottom: 9px;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .ss-d-section-t::after {
@@ -1586,43 +1592,161 @@ body.ss-lock {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel-2);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 5px;
   min-width: 0;
 }
 
 .ss-d-card .k {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .ss-d-card .v {
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 .ss-d-card .v small {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--text-3);
+  color: var(--text-2);
   margin-left: 2px;
 }
 
 .ss-d-card .s {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-3);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
 }
 
 .ss-d-card .ss-bar {
-  margin-top: 2px;
+  margin-top: auto;
+}
+
+.ss-d-billing {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ss-bill-card {
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  display: grid;
+  grid-template-rows: 20px auto auto;
+  gap: 5px;
+  min-width: 0;
+  align-content: space-between;
+}
+
+.ss-bill-card.is-status {
+  --bill-c: var(--info);
+  border-left: 3px solid var(--bill-c);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bill-c) 10%, var(--panel-2)), var(--panel-2) 65%);
+}
+
+.ss-bill-card.is-status[data-tone="ok"] {
+  --bill-c: var(--ok);
+}
+
+.ss-bill-card.is-status[data-tone="warn"] {
+  --bill-c: var(--warn);
+}
+
+.ss-bill-card.is-status[data-tone="crit"] {
+  --bill-c: var(--crit);
+}
+
+.ss-bill-card.is-status[data-tone="info"] {
+  --bill-c: var(--info);
+}
+
+.ss-bill-card.is-price .v {
+  color: var(--accent);
+}
+
+.ss-bill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ss-bill-card .k {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.ss-bill-card .v {
+  font-family: var(--font-ui);
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.ss-bill-card .v.is-ok {
+  color: var(--ok);
+}
+
+.ss-bill-card.is-status .v {
+  color: var(--bill-c);
+}
+
+.ss-bill-card .s {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ss-bill-card .ss-bar {
+  margin-top: 3px;
+}
+
+.ss-bill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--bill-c);
+  background: color-mix(in srgb, var(--bill-c) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bill-c) 35%, transparent);
+}
+
+.ss-bill-badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bill-c);
+  flex: none;
 }
 
 .ss-d-specs {
@@ -1650,16 +1774,17 @@ body.ss-lock {
 }
 
 .ss-spec dt {
-  font-size: 11px;
-  color: var(--text-3);
+  font-size: 11.5px;
+  color: var(--text-2);
   white-space: nowrap;
   flex: none;
 }
 
 .ss-spec dd {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
   text-align: right;
   white-space: nowrap;
   overflow: hidden;
@@ -2004,6 +2129,10 @@ body.ss-lock {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
 
+  .ss-d-billing {
+    grid-template-columns: 1fr;
+  }
+
   .ss-ping-row {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
@@ -2200,7 +2329,7 @@ body.ss-lock {
     line-height: 1.15;
   }
 
-  html[data-view="list"][data-mobile-traffic="on"] .ss-td-speed > .ss-pair i {
+  html[data-view="list"][data-mobile-traffic="on"] .ss-td-speed>.ss-pair i {
     font-size: 6.5px;
   }
 

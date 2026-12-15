@@ -22,6 +22,7 @@ export interface NodeInfo {
   price?: number;
   currency?: string;
   billing_cycle?: number;
+  auto_renewal?: boolean;
   expired_at?: string;
   traffic_limit?: number;
   public_remark?: string;

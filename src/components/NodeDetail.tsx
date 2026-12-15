@@ -53,6 +53,116 @@ function speedVal(v: any): ReactNode {
   return smallValue(p[0], p[1] + '/s');
 }
 
+type BillTone = 'ok' | 'warn' | 'crit' | 'info';
+
+const CURRENCY_PREFIXES = new Set(['$', '¥', '￥', '€', '£', '₽', '₩', '₹', '฿', '₫', '₱', '₺', '₴', '₪', 'NT$', 'HK$', 'US$', 'CA$', 'A$', 'S$', 'R$']);
+
+function formatPrice(amount: number, currency: string): string {
+  const formatted = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
+  if (!currency) return formatted;
+  return CURRENCY_PREFIXES.has(currency) ? `${currency}${formatted}` : `${formatted} ${currency}`;
+}
+
+function formatCycle(cycle: number, priceNum: number, hasExpire: boolean): string {
+  if (cycle <= 0) {
+    if (priceNum > 0 && !hasExpire) return t('billOneTime');
+    return hasExpire ? t('billUnset') : t('billNoCycle');
+  }
+  if (cycle === 30 || cycle === 31) return `${t('billMonthly')} (${cycle}${t('billDaysUnit')})`;
+  if (cycle === 90 || cycle === 92) return `${t('billQuarterly')} (${cycle}${t('billDaysUnit')})`;
+  if (cycle === 180 || cycle === 182 || cycle === 183) return `${t('billSemiAnnual')} (${cycle}${t('billDaysUnit')})`;
+  if (cycle === 365 || cycle === 366) return `${t('billAnnual')} (${cycle}${t('billDaysUnit')})`;
+  if (cycle > 366 && cycle % 365 === 0) return `${cycle / 365} ${t('billMultiYear')} (${cycle}${t('billDaysUnit')})`;
+  return `${cycle} ${t('billDaysUnit')}`;
+}
+
+function isValidExpireDate(raw?: string | null): { valid: boolean; ts: number; dateStr: string } {
+  if (!raw) return { valid: false, ts: NaN, dateStr: '' };
+  const s = String(raw).trim();
+  if (!s) return { valid: false, ts: NaN, dateStr: '' };
+  const ts = Date.parse(s);
+  if (!isFinite(ts)) return { valid: false, ts: NaN, dateStr: '' };
+  const year = new Date(ts).getUTCFullYear();
+  if (year < 1970 || year >= 2100) return { valid: false, ts: NaN, dateStr: '' };
+  return { valid: true, ts, dateStr: s.slice(0, 10) };
+}
+
+function getBillingInfo(node: NodeInfo) {
+  const rawPrice = node.price;
+  const hasPriceNum = rawPrice != null && isFinite(Number(rawPrice));
+  const priceNum = hasPriceNum ? Number(rawPrice) : 0;
+  const currency = (node.currency || '').trim();
+  const cycle = num(node.billing_cycle);
+  const exp = isValidExpireDate(node.expired_at);
+
+  let priceText = t('billUnset');
+  if (hasPriceNum) {
+    priceText = priceNum <= 0 ? t('billFree') : formatPrice(priceNum, currency);
+  }
+  const cycleText = formatCycle(cycle, priceNum, exp.valid);
+  const autoRenew = !!node.auto_renewal;
+  const renewLabel = autoRenew ? t('billAutoRenew') : t('billManualRenew');
+
+  let statusMain = t('never');
+  let statusSub = t('billNoLimit');
+  let statusLabel = t('billStateForever');
+  let tone: BillTone = 'info';
+  let cyclePct: number | null = null;
+
+  let midLabel = t('billRenew');
+  let midMain = renewLabel;
+  let midSub = autoRenew ? t('billAutoRenewDesc') : t('billManualRenewDesc');
+  let midTone: 'ok' | 'muted' = autoRenew ? 'ok' : 'muted';
+
+  if (exp.valid) {
+    midLabel = t('billExpire');
+    midMain = exp.dateStr;
+    midSub = renewLabel;
+    midTone = autoRenew ? 'ok' : 'muted';
+
+    const diffDays = Math.ceil((exp.ts - Date.now()) / 86400000);
+    if (diffDays < 0) {
+      tone = 'crit';
+      statusLabel = t('billStateCrit');
+      statusMain = `${t('billExpiredDays')} ${Math.abs(diffDays)} ${t('billDaysUnit')}`;
+    } else if (diffDays === 0) {
+      tone = 'crit';
+      statusLabel = t('billStateUrgent');
+      statusMain = t('billToday');
+    } else if (diffDays <= 7) {
+      tone = 'crit';
+      statusLabel = t('billStateUrgent');
+      statusMain = `${t('billDaysLeft')} ${diffDays} ${t('billDaysUnit')}`;
+    } else if (diffDays <= 30) {
+      tone = 'warn';
+      statusLabel = t('billStateWarn');
+      statusMain = `${t('billDaysLeft')} ${diffDays} ${t('billDaysUnit')}`;
+    } else {
+      tone = 'ok';
+      statusLabel = t('billStateOk');
+      statusMain = `${t('billDaysLeft')} ${diffDays} ${t('billDaysUnit')}`;
+    }
+    statusSub = `${t('billExpire')} ${exp.dateStr}`;
+    if (cycle > 0) {
+      cyclePct = diffDays <= 0 ? 0 : clamp((diffDays / cycle) * 100, 0, 100);
+    }
+  }
+
+  return {
+    priceText,
+    cycleText,
+    statusMain,
+    statusSub,
+    statusLabel,
+    tone,
+    cyclePct,
+    midLabel,
+    midMain,
+    midSub,
+    midTone
+  };
+}
+
 export default function NodeDetail({ node, status, online, tasks, setTasks, getRecords, onClose }: Props) {
   const [records, setRecords] = useState<HistoryRecord[]>([]);
   const [pingRows, setPingRows] = useState<PingRow[]>([]);
@@ -158,11 +268,11 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
     [t('dRegion'), regionLabel(node.region)],
     [t('dGroup'), String(node.group || '')],
     [t('dTags'), node.tags ? String(node.tags).split(';').filter(Boolean).join(' · ') : ''],
-    [t('dExpire'), node.expired_at ? String(node.expired_at).slice(0, 10) : t('never')],
-    [t('dPrice'), node.price ? num(node.price) + ' ' + (node.currency || '') + (node.billing_cycle ? ' / ' + node.billing_cycle + 'd' : '') : ''],
     [t('dNodeId'), String(node.uuid)],
     [t('dUpdated'), st && st.updated_at ? String(st.updated_at).replace('T', ' ').slice(0, 19) : '']
   ].filter((row) => row[1]) as [string, string][];
+
+  const billing = getBillingInfo(node);
 
   const flagSrc = flagUrl(node.region);
   const regionText = regionLabel(node.region);
@@ -183,10 +293,45 @@ export default function NodeDetail({ node, status, online, tasks, setTasks, getR
         </div>
 
         <div className="ss-d-body">
+          <section data-billing>
+            <h3 className="ss-d-section-t">{t('secBilling')}</h3>
+            <div className="ss-d-billing" data-tone={billing.tone}>
+              <div className="ss-bill-card is-status" data-tone={billing.tone}>
+                <div className="ss-bill-top">
+                  <span className="k">{t('billStatus')}</span>
+                  <span className="ss-bill-badge" data-tone={billing.tone}>
+                    <i />
+                    {billing.statusLabel}
+                  </span>
+                </div>
+                <span className="v">{billing.statusMain}</span>
+                {billing.cyclePct != null ? (
+                  <span className="ss-bar" data-lvl={billing.tone === 'info' ? 'ok' : billing.tone}>
+                    <i style={{ width: clamp(billing.cyclePct, 0, 100).toFixed(1) + '%' }} />
+                  </span>
+                ) : (
+                  <span className="s">{billing.statusSub}</span>
+                )}
+              </div>
+
+              <div className="ss-bill-card">
+                <span className="k">{billing.midLabel}</span>
+                <span className={'v' + (billing.midTone === 'ok' ? ' is-ok' : '')}>{billing.midMain}</span>
+                <span className="s">{billing.midSub}</span>
+              </div>
+
+              <div className="ss-bill-card is-price">
+                <span className="k">{t('billPrice')}</span>
+                <span className="v">{billing.priceText}</span>
+                <span className="s">{billing.cycleText}</span>
+              </div>
+            </div>
+          </section>
+
           <section>
             <h3 className="ss-d-section-t">{t('secResource')}</h3>
             <div className="ss-d-cards">
-              <ResCard name="cpu" label={t('cpuUsage')} value={smallValue(cpu.toFixed(1), '%')} bar={cpu} />
+              <ResCard name="cpu" label={t('cpuUsage')} value={smallValue(cpu.toFixed(1), '%')} sub={node.cpu_cores ? node.cpu_cores + ' ' + t('colCore') : undefined} bar={cpu} />
               <ResCard name="mem" label={t('memUsage')} value={smallValue(memP.toFixed(1), '%')} sub={st ? fmtBytes(ramU) + ' / ' + fmtBytes(ramT) : undefined} bar={memP} />
               <ResCard name="swap" label={t('swapUsage')} value={smallValue(swP.toFixed(1), '%')} sub={st ? fmtBytes(swU) + ' / ' + fmtBytes(swT) : undefined} bar={swP} />
               <ResCard name="disk" label={t('diskUsage')} value={smallValue(diskP.toFixed(1), '%')} sub={st ? fmtBytes(dU) + ' / ' + fmtBytes(dT) : undefined} bar={diskP} />
