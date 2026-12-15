@@ -2568,7 +2568,20 @@ body.ss-lock {
   }
 
   .ss-d-billing {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ss-bill-card {
+    padding: 10px 11px;
+    gap: 4px;
+  }
+
+  .ss-bill-card.is-status {
+    grid-column: 1 / -1;
+  }
+
+  .ss-bill-card .v {
+    font-size: 15px;
   }
 
   .ss-ping-row {
