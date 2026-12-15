@@ -61,12 +61,13 @@ const NodeList = memo(function NodeList({ flat, grouped, live, view, onOpen }: L
     );
   }
 
+  const hasNamedGroup = grouped.some(({ g }) => g !== '');
   let idx = 0;
   return (
     <div className="ss-groups" id="ss-nodes" onMouseEnter={preloadNodeDetail} onTouchStart={preloadNodeDetail}>
       {grouped.map(({ g, total, visible }) => (
         <section key={g} className="ss-group" data-group={g}>
-          <h2 className="ss-group-title">{g || t('ungrouped')}<b>{total}</b></h2>
+          {hasNamedGroup ? <h2 className="ss-group-title">{g || t('ungrouped')}<b>{total}</b></h2> : null}
           <div className="ss-nodes">
             {visible.map((n) => {
               idx++;
