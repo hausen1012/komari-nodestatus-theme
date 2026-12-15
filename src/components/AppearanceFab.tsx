@@ -1,20 +1,14 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ACCENTS, t } from '../lib/core';
-import type { Accent, Appearance, CardDensity, View } from '../lib/types';
+import { t } from '../lib/core';
+import type { CardDensity, View } from '../lib/types';
 
 interface Props {
-  appearance: Appearance;
-  accent: Accent;
-  backgroundGrid: boolean;
   view: View;
   showSummary: boolean;
   showSearch: boolean;
   mobileShowTraffic: boolean;
   cardColumns: CardDensity;
   hasCustom: boolean;
-  onChangeAppearance: (value: Appearance) => void;
-  onChangeAccent: (value: Accent) => void;
-  onChangeGrid: (value: boolean) => void;
   onChangeView: (value: View) => void;
   onChangeShowSummary: (value: boolean) => void;
   onChangeShowSearch: (value: boolean) => void;
@@ -22,15 +16,6 @@ interface Props {
   onChangeCardColumns: (value: CardDensity) => void;
   onReset: () => void;
 }
-
-const ACCENT_META: Record<Accent, { hue: number; labelKey: string }> = {
-  green: { hue: 145, labelKey: 'accentGreen' },
-  cyan: { hue: 187, labelKey: 'accentCyan' },
-  blue: { hue: 213, labelKey: 'accentBlue' },
-  violet: { hue: 265, labelKey: 'accentViolet' },
-  amber: { hue: 38, labelKey: 'accentAmber' },
-  rose: { hue: 349, labelKey: 'accentRose' }
-};
 
 function SwitchRow({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
   return (
@@ -52,9 +37,7 @@ function SwitchRow({ label, checked, onToggle }: { label: string; checked: boole
 
 const AppearanceFab = memo(function AppearanceFab(props: Props) {
   const {
-    appearance, accent, backgroundGrid, view,
-    showSummary, showSearch, mobileShowTraffic, cardColumns, hasCustom,
-    onChangeAppearance, onChangeAccent, onChangeGrid,
+    view, showSummary, showSearch, mobileShowTraffic, cardColumns, hasCustom,
     onChangeView, onChangeShowSummary, onChangeShowSearch,
     onChangeMobileTraffic, onChangeCardColumns, onReset
   } = props;
@@ -89,10 +72,10 @@ const AppearanceFab = memo(function AppearanceFab(props: Props) {
           className="ss-fab-panel"
           id="ss-appearance-panel"
           role="dialog"
-          aria-label={t('appearanceSettings')}
+          aria-label={t('displaySection')}
         >
           <div className="ss-fab-head">
-            <span className="ss-fab-title">{t('appearanceSettings')}</span>
+            <span className="ss-fab-title">{t('displaySection')}</span>
             <button
               className="ss-fab-reset"
               type="button"
@@ -104,7 +87,21 @@ const AppearanceFab = memo(function AppearanceFab(props: Props) {
           </div>
 
           <div className="ss-fab-group">
-            <div className="ss-fab-group-title">{t('displaySection')}</div>
+            <SwitchRow
+              label={t('displaySummary')}
+              checked={showSummary}
+              onToggle={() => onChangeShowSummary(!showSummary)}
+            />
+            <SwitchRow
+              label={t('displaySearch')}
+              checked={showSearch}
+              onToggle={() => onChangeShowSearch(!showSearch)}
+            />
+            <SwitchRow
+              label={t('displayMobileTraffic')}
+              checked={mobileShowTraffic}
+              onToggle={() => onChangeMobileTraffic(!mobileShowTraffic)}
+            />
 
             <div className="ss-fab-sec">
               <div className="ss-fab-label">{t('displayView')}</div>
@@ -137,112 +134,24 @@ const AppearanceFab = memo(function AppearanceFab(props: Props) {
               </div>
             </div>
 
-            <SwitchRow
-              label={t('displaySummary')}
-              checked={showSummary}
-              onToggle={() => onChangeShowSummary(!showSummary)}
-            />
-            <SwitchRow
-              label={t('displaySearch')}
-              checked={showSearch}
-              onToggle={() => onChangeShowSearch(!showSearch)}
-            />
-            <SwitchRow
-              label={t('displayMobileTraffic')}
-              checked={mobileShowTraffic}
-              onToggle={() => onChangeMobileTraffic(!mobileShowTraffic)}
-            />
-
-            <div className={'ss-fab-sec ss-fab-card-density' + (view !== 'grid' ? ' is-dim' : '')}>
-              <div className="ss-fab-label">{t('displayCardColumns')}</div>
-              <div className="ss-fab-seg" role="group" aria-label={t('displayCardColumns')}>
-                {(['compact', 'standard', 'wide'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={'ss-fab-seg-btn' + (cardColumns === mode ? ' is-active' : '')}
-                    aria-pressed={cardColumns === mode}
-                    onClick={() => onChangeCardColumns(mode)}
-                  >
-                    {t(mode === 'compact' ? 'cardCompact' : mode === 'wide' ? 'cardWide' : 'cardStandard')}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="ss-fab-group">
-            <div className="ss-fab-group-title">{t('appearanceSection')}</div>
-
-            <div className="ss-fab-sec">
-              <div className="ss-fab-label">{t('appearanceMode')}</div>
-              <div className="ss-fab-seg" role="group" aria-label={t('appearanceMode')}>
-                <button
-                  type="button"
-                  className={'ss-fab-seg-btn' + (appearance === 'light' ? ' is-active' : '')}
-                  aria-pressed={appearance === 'light'}
-                  onClick={() => onChangeAppearance('light')}
-                >
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="4" />
-                    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4" />
-                  </svg>
-                  <span>{t('appearanceLight')}</span>
-                </button>
-                <button
-                  type="button"
-                  className={'ss-fab-seg-btn' + (appearance === 'dark' ? ' is-active' : '')}
-                  aria-pressed={appearance === 'dark'}
-                  onClick={() => onChangeAppearance('dark')}
-                >
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M20 13.4A8.2 8.2 0 0 1 10.6 4a8.4 8.4 0 1 0 9.4 9.4Z" />
-                  </svg>
-                  <span>{t('appearanceDark')}</span>
-                </button>
-                <button
-                  type="button"
-                  className={'ss-fab-seg-btn' + (appearance === 'system' ? ' is-active' : '')}
-                  aria-pressed={appearance === 'system'}
-                  onClick={() => onChangeAppearance('system')}
-                >
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="4.5" width="18" height="12" rx="1.8" />
-                    <path d="M8.5 19.5h7M12 16.5v3" />
-                  </svg>
-                  <span>{t('appearanceSystem')}</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="ss-fab-sec">
-              <div className="ss-fab-label">{t('appearanceAccent')}</div>
-              <div className="ss-fab-swatches" role="group" aria-label={t('appearanceAccent')}>
-                {ACCENTS.map((item) => {
-                  const meta = ACCENT_META[item];
-                  const active = accent === item;
-                  const label = t(meta.labelKey);
-                  return (
+            {view === 'grid' ? (
+              <div className="ss-fab-sec ss-fab-card-density">
+                <div className="ss-fab-label">{t('displayCardColumns')}</div>
+                <div className="ss-fab-seg" role="group" aria-label={t('displayCardColumns')}>
+                  {(['compact', 'standard', 'wide'] as const).map((mode) => (
                     <button
-                      key={item}
+                      key={mode}
                       type="button"
-                      className={'ss-fab-swatch' + (active ? ' is-active' : '')}
-                      title={label}
-                      aria-label={label}
-                      aria-pressed={active}
-                      style={{ ['--swatch-h' as any]: meta.hue }}
-                      onClick={() => onChangeAccent(item)}
-                    />
-                  );
-                })}
+                      className={'ss-fab-seg-btn' + (cardColumns === mode ? ' is-active' : '')}
+                      aria-pressed={cardColumns === mode}
+                      onClick={() => onChangeCardColumns(mode)}
+                    >
+                      {t(mode === 'compact' ? 'cardCompact' : mode === 'wide' ? 'cardWide' : 'cardStandard')}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-
-            <SwitchRow
-              label={t('appearanceGrid')}
-              checked={backgroundGrid}
-              onToggle={() => onChangeGrid(!backgroundGrid)}
-            />
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -251,8 +160,8 @@ const AppearanceFab = memo(function AppearanceFab(props: Props) {
         type="button"
         id="ss-appearance-fab"
         className={'ss-fab' + (open ? ' is-open' : '')}
-        title={t('appearanceSettings')}
-        aria-label={t('appearanceSettings')}
+        title={t('displaySection')}
+        aria-label={t('displaySection')}
         aria-expanded={open}
         aria-controls="ss-appearance-panel"
         onClick={() => setOpen((v) => !v)}

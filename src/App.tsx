@@ -185,18 +185,12 @@ export default function App() {
       <BackToTop />
 
       <AppearanceFab
-        appearance={d.appearance}
-        accent={d.accent}
-        backgroundGrid={d.backgroundGrid}
         view={d.view}
         showSummary={d.showSummary}
         showSearch={d.showSearch}
         mobileShowTraffic={d.mobileShowTraffic}
         cardColumns={d.cardColumns}
         hasCustom={d.hasCustomAppearance}
-        onChangeAppearance={d.setAppearanceMode}
-        onChangeAccent={d.setAccentColor}
-        onChangeGrid={d.setGridEnabled}
         onChangeView={d.setViewMode}
         onChangeShowSummary={d.setShowSummaryEnabled}
         onChangeShowSearch={d.setShowSearchEnabled}
