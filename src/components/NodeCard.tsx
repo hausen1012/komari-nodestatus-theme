@@ -1,7 +1,8 @@
 import { memo, useCallback, useMemo } from 'react';
 import {
-  t, num, clamp, pct, level, osShort, pad2,
-  fmtBytes, compactBytes, splitBytes, fmtUptime, fmtUptimeShort
+  t, num, clamp, pct, level, osShort,
+  fmtBytes, compactBytes, fmtUptimeShort,
+  parseNodeTags, formatCompactPrice, formatCompactExpire
 } from '../lib/core';
 import type { NodeInfo, View } from '../lib/types';
 import { flagUrl, regionLabel, osIconUrl } from '../lib/icons';
@@ -15,18 +16,38 @@ interface Props {
   onOpen: (uuid: string) => void;
 }
 
-const ICO_IN = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v13" /><path d="m6 12 6 6 6-6" /></svg>;
-const ICO_OUT = <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V6" /><path d="m6 12 6-6 6 6" /></svg>;
+const ICO_CPU = <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3" /></svg>;
+const ICO_MEM = <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10v4M11 10v4M15 10v4M17 6v-2M7 6v-2M12 6v-2M17 18v2M7 18v2M12 18v2" /></svg>;
+const ICO_DISK = <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6" /><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" /></svg>;
+const ICO_LOAD = <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 14l4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></svg>;
+const ICO_CHART = <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18" /><path d="M8 16v-5M13 16V8M18 16v-7" /></svg>;
+const ICO_PRICE = <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M14.5 9.5a2.5 2.5 0 0 0-5 0c0 1.5 2 2 2.5 2.5s2.5 1 2.5 2.5a2.5 2.5 0 0 1-5 0M12 6.5v11" /></svg>;
 
-function fmtMetric(v: number): string {
-  return isFinite(Number(v)) ? Number(v).toFixed(1) : '\u2014';
+const TAG_TONES = ['amber', 'green', 'rose', 'blue'] as const;
+
+function fmtPct(v: number, digits = 2): string {
+  return isFinite(Number(v)) ? Number(v).toFixed(digits) : '\u2014';
 }
 
-/** 单元素分段条：用 CSS mask 切出 32 段，避免每张卡片创建近百个 DOM 节点 */
-function SegmentedBar({ name, value }: { name: string; value: number }) {
+function fmtSpeedSplit(v: any): [string, string] {
+  const n = num(v);
+  if (n <= 0) return ['0', 'B/s'];
+  const s = fmtBytes(n);
+  const idx = s.indexOf(' ');
+  return idx === -1 ? [s, 'B/s'] : [s.slice(0, idx), s.slice(idx + 1) + '/s'];
+}
+
+function fmtByteSplit(v: any): [string, string] {
+  const s = fmtBytes(v);
+  const idx = s.indexOf(' ');
+  return idx === -1 ? [s, ''] : [s.slice(0, idx), s.slice(idx + 1)];
+}
+
+/** 单元素分段条：用 CSS mask 切出分段，避免每张卡片创建大量 DOM 节点 */
+function SegmentedBar({ name, value, forceLvl }: { name: string; value: number; forceLvl?: string }) {
   const valid = isFinite(value);
   const v = valid ? clamp(value, 0, 100) : 0;
-  const lvl = level(v);
+  const lvl = forceLvl || level(v);
   const scale = valid ? (v / 100).toFixed(4) : '0';
 
   return (
@@ -44,33 +65,31 @@ function SegmentedBar({ name, value }: { name: string; value: number }) {
   );
 }
 
-function Metric({ name, label, sub, value, bar, title }: { name: string; label: string; sub?: string; value: string; bar: number; title?: string }) {
+function CardMetric({
+  name, icon, label, value, unit, sub, bar, title
+}: {
+  name: string;
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  unit?: string;
+  sub?: string;
+  bar: number;
+  title?: string;
+}) {
   const lvl = level(bar);
   return (
-    <div className="ss-metric" data-lvl={lvl} data-metric={name}>
-      <span className="ss-metric-head">
-        <i className="ss-metric-pip" aria-hidden="true" />
-        <span className="ss-metric-k">{label}</span>
-        {sub ? <span className="ss-metric-sub">{sub}</span> : null}
-      </span>
-      <span className="ss-metric-v" data-m={name} title={title}>{value}<i>%</i></span>
+    <div className="ss-cm" data-lvl={lvl} data-metric={name} title={title}>
+      <div className="ss-cm-top">
+        <span className="ss-cm-k">{icon}<span>{label}</span></span>
+        <span className="ss-cm-v">
+          <b>{value}</b>
+          {unit ? <i>{unit}</i> : null}
+        </span>
+      </div>
+      <div className="ss-cm-sub">{sub || '\u00A0'}</div>
       <SegmentedBar name={name} value={bar} />
     </div>
-  );
-}
-
-function Speed({ dir, label, icon, value, total }: { dir: 'in' | 'out'; label: string; icon: React.ReactNode; value: any; total?: string }) {
-  const p = splitBytes(value);
-  const empty = num(value) <= 0;
-  return (
-    <span className={'ss-net-item' + (empty ? ' is-empty' : '')} data-dir={dir} data-net={dir}>
-      <span className="ss-net-top">
-        <span className="ss-net-ico">{icon}</span>
-        <span className="ss-net-lbl">{label}</span>
-        {total ? <span className="ss-net-tot">{total}</span> : null}
-      </span>
-      <b className="ss-net-val">{p[0]}<u>{p[1]}/s</u></b>
-    </span>
   );
 }
 
@@ -196,71 +215,182 @@ const NodeCard = memo(function NodeCard({ node, index, live, view, onOpen }: Pro
     );
   }
 
-  const subParts: string[] = [];
-  if (osShort(node.os)) subParts.push(osShort(node.os));
-  if (node.cpu_cores) subParts.push(node.cpu_cores + 'C');
-  if (ramTotal) subParts.push(compactBytes(ramTotal));
-  if (node.virtualization) subParts.push(node.virtualization.toUpperCase());
+  const net = status && status.network;
+  const load1 = isOnline && status && status.load ? num(status.load.load1) : NaN;
+  const loadBar = isFinite(load1) ? clamp((load1 / Math.max(1, num(node.cpu_cores) || 1)) * 100, 0, 100) : NaN;
 
-  const cpuSub = node.cpu_cores ? node.cpu_cores + 'C' : undefined;
-  const memSub = isOnline && ramTotal ? compactBytes(ramUsed) + ' / ' + compactBytes(ramTotal) : undefined;
-  const diskSub = isOnline && diskTotal ? compactBytes(diskUsed) + ' / ' + compactBytes(diskTotal) : undefined;
+  const cpuSub = node.cpu_cores ? `${node.cpu_cores} 核` : undefined;
+  const memSub = isOnline && ramTotal ? `${fmtBytes(ramUsed)} / ${fmtBytes(ramTotal)}` : (ramTotal ? fmtBytes(ramTotal) : undefined);
+  const diskSub = isOnline && diskTotal ? `${fmtBytes(diskUsed)} / ${fmtBytes(diskTotal)}` : (diskTotal ? fmtBytes(diskTotal) : undefined);
+
+  const upSplit = isOnline ? fmtSpeedSplit(net && net.up) : ['\u2014', ''];
+  const downSplit = isOnline ? fmtSpeedSplit(net && net.down) : ['\u2014', ''];
+  const totalUpSplit = isOnline ? fmtByteSplit(net && net.totalUp) : ['\u2014', ''];
+  const totalDownSplit = isOnline ? fmtByteSplit(net && net.totalDown) : ['\u2014', ''];
+
+  const tcpVal = isOnline ? String(num(status && status.connections && status.connections.tcp)) : '\u2014';
+  const udpVal = isOnline ? String(num(status && status.connections && status.connections.udp)) : '\u2014';
+  const uptimeText = isOnline && status ? fmtUptimeShort(status.uptime) : '\u2014';
+  const expireInfo = formatCompactExpire(node.expired_at);
+
+  const trafficLimit = num(node.traffic_limit);
+  const totalUpBytes = num(net && net.totalUp);
+  const totalDownBytes = num(net && net.totalDown);
+  const limitType = String(node.traffic_limit_type || '').toLowerCase();
+  const trafficUsed = limitType === 'up'
+    ? totalUpBytes
+    : limitType === 'down'
+      ? totalDownBytes
+      : limitType === 'max'
+        ? Math.max(totalUpBytes, totalDownBytes)
+        : limitType === 'min'
+          ? Math.min(totalUpBytes, totalDownBytes)
+          : totalUpBytes + totalDownBytes;
+  const hasTrafficLimit = trafficLimit > 0;
+  const trafficRemain = hasTrafficLimit ? Math.max(0, trafficLimit - trafficUsed) : 0;
+  const trafficPct = hasTrafficLimit ? pct(trafficUsed, trafficLimit) : 0;
+  const trafficLvl = hasTrafficLimit ? (trafficPct >= 90 ? 'crit' : trafficPct >= 75 ? 'warn' : 'ok') : 'ok';
+
+  const tags = useMemo(() => parseNodeTags(node.tags), [node.tags]);
+  const priceText = useMemo(
+    () => formatCompactPrice(node.price, node.currency, node.billing_cycle),
+    [node.price, node.currency, node.billing_cycle]
+  );
 
   return (
     <article
-      className={'km-node-card ss-node' + (isOnline ? ' is-online' : '') + (!online ? ' is-offline' : '')}
+      className={'km-node-card ss-node ss-card' + (isOnline ? ' is-online' : '') + (!online ? ' is-offline' : '')}
       role="button"
       tabIndex={0}
       aria-label={node.name || node.uuid}
       data-uuid={node.uuid}
+      data-index={index}
       onClick={click}
       onKeyDown={keydown}
     >
-      <header className="ss-node-head">
-        <span className="ss-idx">{pad2(index)}</span>
-        {meta.flagNode}
-        <span className="ss-name-wrap">
-          <span className="ss-name" title={node.name || node.uuid}>{node.name || node.uuid}</span>
-          <span className="ss-sub">
-            <OsIcon os={node.os} />
-            <span>{subParts.join(' · ')}</span>
+      <header className="ss-card-head">
+        <div className="ss-card-title-row">
+          <span className="ss-card-flag">{meta.flagNode}</span>
+          <span className="ss-card-name" title={node.name || node.uuid}>{node.name || node.uuid}</span>
+          <span className="ss-card-actions" aria-hidden="true">
+            <span className="ss-card-ico">{ICO_CHART}</span>
+            <span className="ss-card-os"><OsIcon os={node.os} /></span>
           </span>
-        </span>
-        <span className="ss-pill" data-state>{stateText}</span>
+        </div>
+        <div className="ss-card-badges">
+          {node.group ? <span className="ss-cbadge is-neutral">{node.group}</span> : null}
+          {!online ? <span className="ss-cbadge is-crit">{synced ? '离线' : '\u2014'}</span> : null}
+        </div>
       </header>
 
-      <div className="ss-metrics">
-        <Metric name="cpu" label="CPU" sub={cpuSub} value={fmtMetric(isOnline ? cpuV : NaN)} bar={isOnline ? num(cpuV) : NaN} />
-        <Metric name="mem" label={t('mem')} sub={memSub} value={fmtMetric(isOnline ? memV : NaN)} bar={isOnline ? num(memV) : NaN} title={isOnline ? fmtBytes(ramUsed) + ' / ' + fmtBytes(ramTotal) : undefined} />
-        <Metric name="disk" label={t('disk')} sub={diskSub} value={fmtMetric(isOnline ? diskV : NaN)} bar={isOnline ? num(diskV) : NaN} title={isOnline ? fmtBytes(diskUsed) + ' / ' + fmtBytes(diskTotal) : undefined} />
+      <div className="ss-card-metrics">
+        <CardMetric
+          name="cpu"
+          icon={ICO_CPU}
+          label="CPU"
+          value={fmtPct(isOnline ? cpuV : NaN, 2)}
+          unit={isOnline && isFinite(cpuV) ? '%' : undefined}
+          sub={cpuSub}
+          bar={isOnline ? num(cpuV) : NaN}
+        />
+        <CardMetric
+          name="mem"
+          icon={ICO_MEM}
+          label={t('mem')}
+          value={fmtPct(isOnline ? memV : NaN, 2)}
+          unit={isOnline && isFinite(memV) ? '%' : undefined}
+          sub={memSub}
+          bar={isOnline ? num(memV) : NaN}
+          title={isOnline ? fmtBytes(ramUsed) + ' / ' + fmtBytes(ramTotal) : undefined}
+        />
+        <CardMetric
+          name="disk"
+          icon={ICO_DISK}
+          label="磁盘"
+          value={fmtPct(isOnline ? diskV : NaN, 1)}
+          unit={isOnline && isFinite(diskV) ? '%' : undefined}
+          sub={diskSub}
+          bar={isOnline ? num(diskV) : NaN}
+          title={isOnline ? fmtBytes(diskUsed) + ' / ' + fmtBytes(diskTotal) : undefined}
+        />
+        <CardMetric
+          name="load"
+          icon={ICO_LOAD}
+          label={t('load')}
+          value={isFinite(load1) ? load1.toFixed(2) : '\u2014'}
+          bar={loadBar}
+        />
       </div>
 
-      <div className="ss-net">
-        <Speed
-          dir="in"
-          label={t('down')}
-          icon={ICO_IN}
-          value={isOnline && status.network && status.network.down}
-          total={isOnline ? compactBytes(status.network && status.network.totalDown) : undefined}
-        />
-        <Speed
-          dir="out"
-          label={t('up')}
-          icon={ICO_OUT}
-          value={isOnline && status.network && status.network.up}
-          total={isOnline ? compactBytes(status.network && status.network.totalUp) : undefined}
-        />
+      <div className="ss-card-divider" />
+
+      <div className="ss-card-stats">
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k is-up">↑ {t('up')}</span>
+          <span className="ss-cs-v is-up"><b>{upSplit[0]}</b>{upSplit[1] ? <small>{upSplit[1]}</small> : null}</span>
+        </div>
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k">出站</span>
+          <span className="ss-cs-v"><b>{totalUpSplit[0]}</b>{totalUpSplit[1] ? <small>{totalUpSplit[1]}</small> : null}</span>
+        </div>
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k">TCP</span>
+          <span className="ss-cs-v is-green"><b>{tcpVal}</b></span>
+        </div>
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k">在线</span>
+          <span className="ss-cs-v is-blue"><b>{uptimeText}</b></span>
+        </div>
+
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k is-down">↓ {t('down')}</span>
+          <span className="ss-cs-v is-down"><b>{downSplit[0]}</b>{downSplit[1] ? <small>{downSplit[1]}</small> : null}</span>
+        </div>
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k">入站</span>
+          <span className="ss-cs-v"><b>{totalDownSplit[0]}</b>{totalDownSplit[1] ? <small>{totalDownSplit[1]}</small> : null}</span>
+        </div>
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k">UDP</span>
+          <span className="ss-cs-v is-green"><b>{udpVal}</b></span>
+        </div>
+        <div className="ss-cs-cell">
+          <span className="ss-cs-k">到期</span>
+          <span className={'ss-cs-v is-exp-' + expireInfo.tone}><b>{expireInfo.text}</b></span>
+        </div>
       </div>
 
-      <footer className="ss-node-foot">
-        <span className="ss-f"><i>{t('load')}</i><b data-f="load">{isOnline && status.load ? num(status.load.load1).toFixed(2) : '\u2014'}</b></span>
-        <span className="ss-f"><i>{t('uptime')}</i><b data-f="uptime">{isOnline ? fmtUptime(status.uptime) : '\u2014'}</b></span>
-        <span className="ss-f"><i>{t('conn')}</i><b data-f="conn">{isOnline ? String(num(status.connections && status.connections.tcp)) : '\u2014'}</b></span>
-        <span className="ss-f" data-f="procWrap">
-          <i>{t('proc')}</i>
-          <b data-f="proc">{isOnline && status.process != null ? String(num(status.process)) : '\u2014'}</b>
-        </span>
-      </footer>
+      <div className="ss-card-divider" />
+
+      <div className="ss-card-traffic">
+        <div className="ss-ct-head">
+          <span className="ss-ct-left">
+            {ICO_DISK}
+            <span>{hasTrafficLimit ? '剩余流量' : '累计流量'}</span>
+            <b>{hasTrafficLimit ? (isOnline ? fmtBytes(trafficRemain) : fmtBytes(trafficLimit)) : (isOnline ? fmtBytes(trafficUsed) : '\u2014')}</b>
+          </span>
+          <span className="ss-ct-right">
+            {hasTrafficLimit
+              ? `${isOnline ? fmtBytes(trafficUsed) : '0 B'} / ${fmtBytes(trafficLimit)}`
+              : '无流量限制'}
+          </span>
+        </div>
+        <SegmentedBar name="traffic" value={hasTrafficLimit && isOnline ? trafficPct : 0} forceLvl={trafficLvl} />
+      </div>
+
+      {(tags.length > 0 || priceText) ? (
+        <div className="ss-card-tags">
+          {tags.map((tag, i) => (
+            <span key={tag + '-' + i} className={'ss-ctag is-' + TAG_TONES[i % TAG_TONES.length]}>{tag}</span>
+          ))}
+          {priceText ? (
+            <span className="ss-ctag-price">
+              {ICO_PRICE}
+              <span>{priceText}</span>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   );
 });

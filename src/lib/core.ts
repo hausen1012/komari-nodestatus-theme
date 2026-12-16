@@ -191,3 +191,46 @@ export function applyAccent(value: string): void {
   const accent = normalizeAccent(value);
   if (root.dataset.accent !== accent) root.dataset.accent = accent;
 }
+
+const COMPACT_CURRENCIES = new Set(['$', '¥', '￥', '€', '£', '₽', '₩', '₹', '฿', '₫', '₱', '₺', '₴', '₪', 'NT$', 'HK$', 'US$', 'CA$', 'A$', 'S$', 'R$']);
+
+export function parseNodeTags(raw?: string | null): string[] {
+  if (!raw) return [];
+  return String(raw)
+    .split(/[;,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function formatCompactPrice(price?: number | null, currency?: string | null, cycle?: number | null): string {
+  if (price == null || !isFinite(Number(price))) return '';
+  const p = Number(price);
+  if (p <= 0) return '免费';
+  const cur = (currency || '').trim();
+  const amount = Number.isInteger(p) ? String(p) : p.toFixed(2).replace(/\.?0+$/, '');
+  const money = !cur ? amount : COMPACT_CURRENCIES.has(cur) ? `${cur}${amount}` : `${amount} ${cur}`;
+  const c = num(cycle);
+  if (c === 30 || c === 31) return `${money}/月`;
+  if (c === 90 || c === 92) return `${money}/季`;
+  if (c === 180 || c === 182 || c === 183) return `${money}/半年`;
+  if (c === 365 || c === 366) return `${money}/年`;
+  if (c > 366 && c % 365 === 0) return `${money}/${c / 365}年`;
+  if (c > 0) return `${money}/${c}天`;
+  return money;
+}
+
+export function formatCompactExpire(expiredAt?: string | null): { text: string; tone: 'ok' | 'warn' | 'crit' } {
+  if (!expiredAt) return { text: '长期', tone: 'ok' };
+  const s = String(expiredAt).trim();
+  if (!s) return { text: '长期', tone: 'ok' };
+  const ts = Date.parse(s);
+  if (!isFinite(ts)) return { text: '长期', tone: 'ok' };
+  const year = new Date(ts).getUTCFullYear();
+  if (year < 1970 || year >= 2100) return { text: '长期', tone: 'ok' };
+  const diffDays = Math.ceil((ts - Date.now()) / 86400000);
+  if (diffDays < 0) return { text: '已过期', tone: 'crit' };
+  if (diffDays === 0) return { text: '今日到期', tone: 'crit' };
+  if (diffDays <= 7) return { text: `${diffDays} 天`, tone: 'crit' };
+  if (diffDays <= 30) return { text: `${diffDays} 天`, tone: 'warn' };
+  return { text: `${diffDays} 天`, tone: 'ok' };
+}
